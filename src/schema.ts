@@ -165,7 +165,8 @@ export interface paths {
          *     When the registries are unreachable or the company is no longer listed,
          *     the response serves the stored catalog with the outcome in `freshness`.
          *     Unreachable-registry, unavailable-company and empty answers are not billed.
-         *     Swiss, Austrian and UK companies return an empty list with `coverage.status=not_applicable`;
+         *     Swiss, Austrian, UK, Irish and Spanish companies return an empty list with `coverage.status=not_applicable`
+         *     and the explanation in `coverage.reason`;
          *     for UK companies `coverage.external_url` links to the filing history at Companies House.
          *     This endpoint accepts no `fetch_realtime` parameter.
          *
@@ -301,6 +302,20 @@ export interface paths {
          *     company's headline: its own group statement for every year when it
          *     publishes one, else its single-entity statement — never a mix of both.
          *
+         *     ### Irish companies
+         *
+         *     The Irish Companies Registration Office (CRO) publishes no accounts figures
+         *     as open data, so an Irish (IE) company comes back without figures, with
+         *     `coverage` explaining why, and the call is not charged. The date its latest
+         *     accounts were made up to is in `ie_filing_status` on
+         *     `GET /v1/companies/{eu_id}`.
+         *
+         *     ### Spanish companies
+         *
+         *     Spain publishes no annual accounts in bulk, so a Spanish (ES) company comes
+         *     back without figures, with `coverage` explaining why, and the call is not
+         *     charged.
+         *
          *     ### Companies covered by a parent's group accounts
          *
          *     German subsidiaries may stop publishing their own annual accounts once a
@@ -357,19 +372,27 @@ export interface paths {
          *     Dates are ISO 8601; people use the same `person` object as the company
          *     detail.
          *
+         *     UK companies have no chronological extract: their history is built from
+         *     Companies House data — the incorporation (`first_entry`), dated name changes
+         *     (`names`), the current registered office (`business_addresses`, undated) and
+         *     the current officers' appointments (`board_changes`).
+         *
          *     - **`fetch_realtime`** — optional. When `true`, refresh the
          *       underlying register history from the German registries (or, for a UK
-         *       company, its status from Companies House) before responding. Adds upstream latency (typically several seconds).
+         *       company, its profile, status and officers from Companies House) before responding. Adds upstream latency (typically several seconds).
          *       Failures are surfaced via `freshness.realtime_fetching_status`; the response
          *       still falls back to the most recent available data when a refresh
          *       fails.
          *
          *     `coverage.status` is `not_available` when no chronological extract exists
-         *     for the company — the Swiss commercial register and Companies House publish none, Austrian
-         *     history is not available yet, and some German entries have not been
+         *     for the company — the Swiss commercial register and the Irish Companies
+         *     Registration Office (CRO) publish none, none is offered for Spanish companies, Austrian
+         *     history is not available yet, no dated Companies House data is held yet for some UK
+         *     companies, and some German entries have not been
          *     retrieved yet. Such responses are not charged;
          *     Swiss companies still receive their legal-status timeline from the Swiss Official Gazette of Commerce (SHAB),
-         *     and UK companies theirs from Companies House.
+         *     UK companies theirs from Companies House, Irish companies theirs from the CRO register,
+         *     and Spanish companies theirs from the official gazette BORME (from 2009 on).
          *     A 404 means the company itself is unknown.
          *     The same data backs the `history` webhook subscription type, so the
          *     shape returned here is exactly the shape downstream consumers fetch
@@ -398,20 +421,32 @@ export interface paths {
         };
         /**
          * Shareholder cap table
-         * @description Latest aggregated Gesellschafterliste (cap table) for a GmbH or UG.
+         * @description Current shareholder information for supported legal forms.
          *
-         *     - **Coverage status** — whether a cap table is `available`, `not_applicable` (the legal form does not file Gesellschafterlisten), or `not_filed` (expected but missing)
-         *     - **Shareholders** — each participant with share count, percentage of capital, and share class
-         *     - **As-of metadata** — filing date of the aggregated list
+         *     - **Coverage status** — `available` when shareholders are known, `not_applicable` for forms outside coverage, or `not_filed` when a supported form has no list available
+         *     - **Shareholders** — each participant with nominal capital and percentage of capital where available
+         *     - **Freshness** — when the shareholder information was last checked, where available
          *     - **`fetch_realtime`** — optional. When `true`, retrieve the current shareholder list from the German register before returning.
          *       Adds upstream latency (typically several seconds). Refresh failures are surfaced via `freshness.realtime_fetching_status`; the response still
          *       falls back to the most recent available cap table when a refresh fails.
          *
          *     Historical snapshots and cross-filing diffs are reserved for a later release.
          *
+         *     **Germany (DE):** latest aggregated Gesellschafterliste for a GmbH or UG.
+         *
+         *     **Austria (AT):** current registered shareholders for GmbH and FlexCo,
+         *     limited partners for KG, and a sole shareholder when disclosed for AG.
+         *     Realtime fetching is disabled.
+         *
          *     **United Kingdom (GB):** always `not_applicable`. No UK register publishes a
          *     structured shareholder list; owners and controllers above 25 % are persons
          *     with significant control, returned by `GET /v1/companies/{eu_id}/ubo`.
+         *
+         *     **Ireland (IE):** always `not_applicable`, with `coverage.reason`: the
+         *     Companies Registration Office (CRO) publishes no shareholder list as open data.
+         *
+         *     **Spain (ES):** always `not_applicable`, with `coverage.reason`: shareholder
+         *     lists of Spanish companies are not public.
          *
          *     A response without a cap table (`coverage.status` other than `available`)
          *     costs no credits.
@@ -507,6 +542,14 @@ export interface paths {
          *       30 %, Y holds 40 % of root → A's `effective_share_percent = 70`
          *       (each branch is independently a control link, and the root-edge
          *       shares add up).
+         *
+         *     **Ireland (IE):** always `not_applicable` with `coverage.reason`. Irish
+         *     beneficial owners are kept in the Register of Beneficial Ownership (RBO),
+         *     closed to general public access since the ruling of the Court of Justice of
+         *     the European Union of 22 November 2022.
+         *
+         *     **Spain (ES):** always `not_applicable` with `coverage.reason`: beneficial
+         *     owners of Spanish companies are not public.
          *
          *     **United Kingdom (GB):** the chain is read from the Companies House
          *     registers of persons with significant control (PSC), not from cap tables.
@@ -1317,10 +1360,10 @@ export interface components {
              * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
             /**
              * Display Name
-             * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). Identical for the same company on every endpoint.
+             * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
              */
             display_name: string;
             /**
@@ -1601,6 +1644,11 @@ export interface components {
             organization?: components["schemas"]["OrganizationRef"] | null;
             /** @description Natural person, when applicable. */
             person?: components["schemas"]["Person"] | null;
+            /**
+             * Reason
+             * @description Why a `departed` member left, when the register implies it. `dissolution`: the member held office until the company was dissolved. Null otherwise.
+             */
+            reason?: "dissolution" | null;
             /** @description Representation power, when the entry states it. */
             representation?: components["schemas"]["BoardRepresentation"] | null;
             /**
@@ -2101,20 +2149,25 @@ export interface components {
             charity?: components["schemas"]["CharityBlock"] | null;
             /**
              * Company Number
-             * @description UK Companies House company number (8 characters, leading zeros kept). Null outside the UK.
+             * @description UK Companies House company number (8 characters, leading zeros kept), the Irish Companies Registration Office (CRO) company number (without leading zeros), or the Spanish register sheet: `RM`, the provincial registry code and the sheet number (`RM M 903232`). Null elsewhere.
              */
             company_number?: string | null;
             /** @description Contact and web presence (domain, logo, social profiles). */
             contact: components["schemas"]["ContactBlock"];
             /**
              * Country Code
-             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
+             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register, `IE` for the Irish Companies Registration Office (CRO) register, `ES` for the Spanish Registro Mercantil (as published in the gazette BORME).
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
+            /**
+             * Data Coverage
+             * @description The data areas the company's register does not publish, each with the reason. Set for Irish (IE) companies, whose register publishes no directors, shareholders, beneficial owners, accounts figures, document copies or register history as open data, and for Spanish (ES) companies, whose gazette BORME (from 2009 on) carries no accounts figures, shareholders or beneficial owners; `null` for every other country.
+             */
+            data_coverage?: components["schemas"]["DataCoverageNote"][] | null;
             /**
              * Display Name
-             * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). Identical for the same company on every endpoint.
+             * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
              */
             display_name: string;
             /**
@@ -2128,6 +2181,8 @@ export interface components {
              * @example 6QQB
              */
             elf_code?: string | null;
+            /** @description The company's register facts from the Spanish official gazette BORME: status, incorporation and start of operations, sole-shareholder status, website and province moves. `null` unless the company is a Spanish (ES) company. Source: Agencia Estatal Boletín Oficial del Estado (www.boe.es), BORME. */
+            es_register?: components["schemas"]["EsRegisterBlock"] | null;
             /**
              * Eu Id
              * @description firmendata company identifier.
@@ -2156,6 +2211,8 @@ export interface components {
             founding_document_date?: string | null;
             /** @description How current the register snapshot in this response is. `last_checked_at` is the timestamp at which the company's register profile was last successfully fetched; `realtime_fetching_status` reports the outcome of the realtime attempt for this request. The chronological register history has its own freshness object served by `/v1/companies/{eu_id}/history`. */
             freshness: components["schemas"]["Freshness"];
+            /** @description The company's filing facts on the Irish Companies Registration Office (CRO) register: status as stated, last annual return, next annual return date with an overdue flag, and the date the latest accounts were made up to, plus the link to the CRO's company search. `null` unless the company is an Irish (IE) company with register data on record. Source: Companies Registration Office (CRO); CC BY 4.0. */
+            ie_filing_status?: components["schemas"]["IeFilingStatusBlock"] | null;
             /** @description Industry classification (NACE codes). */
             industry_categorization: components["schemas"]["IndustryBlock"];
             /** @description Insolvency, Auflösung and Liquidation snapshot. `null` when the company has no such event on record and is not dissolved. */
@@ -2199,7 +2256,7 @@ export interface components {
             lei_graph?: components["schemas"]["LeiGraphBlock"] | null;
             /**
              * Management
-             * @description Management members from the register entry (managing directors, authorised signatories, supervisory board). Excludes non-management roles like Rechtsträger and Registergericht.
+             * @description Management members from the register entry (managing directors, authorised signatories, supervisory board). Excludes non-management roles like Rechtsträger and Registergericht. Current members only: officers who have left are not listed.
              */
             management?: components["schemas"]["Member"][];
             /**
@@ -2253,6 +2310,21 @@ export interface components {
              * @description VAT identification number (Umsatzsteuer-Identifikationsnummer).
              */
             ust_id_nr?: string | null;
+            /**
+             * Vat Verification Source
+             * @description How `ust_id_nr` was verified: `vies` = the EU VIES service confirmed the number under this company's name; `uid_register` = the Swiss UID register confirmed an active VAT entry; `revenue_htb` = the Irish Revenue Commissioners' Help to Buy contractor list names this company exactly. `null` when not verified.
+             */
+            vat_verification_source?: ("vies" | "uid_register" | "revenue_htb") | null;
+            /**
+             * Vat Verified
+             * @description Whether `ust_id_nr` is confirmed to belong to this company: `true` when the tax authority's own record ties it to the company (see `vat_verification_source`), `false` when it is shown from other evidence only (e.g. the company's website), `null` when no VAT number is shown.
+             */
+            vat_verified?: boolean | null;
+            /**
+             * Vat Verified At
+             * @description When the verification was made: the VIES or UID register check, or the date of the Revenue list. `null` when not verified.
+             */
+            vat_verified_at?: string | null;
             /**
              * Wirtschafts Id Nr
              * @description Wirtschafts-Identifikationsnummer (W-IdNr.) for the main establishment, derived from `ust_id_nr` by appending `-00001` (e.g. `DE123456789-00001`). `null` when no USt-IdNr is known.
@@ -2408,10 +2480,10 @@ export interface components {
         CompanyDocumentList: {
             /**
              * Country Code
-             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
+             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register, `IE` for the Irish Companies Registration Office (CRO) register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
             /** @description Whether register document downloads apply to this company. */
             coverage: components["schemas"]["DocumentsCoverage"];
             /**
@@ -2515,6 +2587,8 @@ export interface components {
          *     items, employee time series, and parent/subsidiary references.
          */
         CompanyFinancials: {
+            /** @description Set when the company's register publishes no accounts figures (Irish (IE) and Spanish (ES) companies), with the reason; the response then holds no figures and the call is not charged. `null` for every other country. */
+            coverage?: components["schemas"]["DataCoverageNote"] | null;
             /** @description Per-year employee headcount (total / full-time / part-time) sourced from annual Jahresabschluss filings. */
             employee_history: components["schemas"]["EmployeeHistoryBlock"];
             /**
@@ -2829,7 +2903,7 @@ export interface components {
          * Country
          * @enum {string}
          */
-        Country: "DE" | "CH" | "AT" | "GB";
+        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
         /**
          * CreditBalance
          * @description Credits left on the account that owns the bearer token.
@@ -2879,6 +2953,37 @@ export interface components {
              */
             spent_last_7_days: number;
         };
+        /**
+         * DataCoverageNote
+         * @description A data area the company's register does not publish, and why.
+         */
+        DataCoverageNote: {
+            /**
+             * Area
+             * @description The data area: `management` (the `management` list), `shareholders`, `ubo`, `financials`, `documents` and `history` (the endpoints of those names).
+             * @enum {string}
+             */
+            area: "management" | "shareholders" | "ubo" | "financials" | "documents" | "history";
+            /**
+             * Object
+             * @description Discriminator. Always `data_coverage_note`.
+             * @default data_coverage_note
+             * @constant
+             */
+            object: "data_coverage_note";
+            /**
+             * Reason
+             * @description Customer-safe explanation of why the data is not available.
+             */
+            reason: string;
+            /**
+             * Status
+             * @description Always `not_available`: the register does not publish it.
+             * @default not_available
+             * @constant
+             */
+            status: "not_available";
+        };
         /** DocumentsCoverage */
         DocumentsCoverage: {
             /**
@@ -2900,7 +3005,7 @@ export interface components {
             reason?: string | null;
             /**
              * Status
-             * @description `available` for companies in the German registers; `not_applicable` for the Swiss commercial register, which publishes no document downloads, for the Austrian Firmenbuch, and for UK companies (see `external_url` for their Companies House filing history). An available catalog may be empty.
+             * @description `available` for companies in the German registers; `not_applicable` for the Swiss commercial register, which publishes no document downloads, for the Austrian Firmenbuch, for UK companies (see `external_url` for their Companies House filing history), for Irish companies (the CRO sells copies of filed documents), and for Spanish companies (register documents are not public free of charge). An available catalog may be empty.
              * @enum {string}
              */
             status: "available" | "not_applicable";
@@ -2956,6 +3061,83 @@ export interface components {
              */
             year: number;
         };
+        /**
+         * EsRegisterBlock
+         * @description The company's register facts from the Spanish official gazette BORME.
+         *
+         *     Present for Spanish (ES) companies. BORME publishes the acts the
+         *     provincial Registro Mercantil enters, from 2009 on; these facts are
+         *     replayed from them. A company that moved to another province gets a new
+         *     register sheet there: `moved_from_eu_id` / `moved_to_eu_id` link the two.
+         *     Source: Agencia Estatal Boletín Oficial del Estado (www.boe.es), BORME.
+         */
+        EsRegisterBlock: {
+            /**
+             * Borme Url
+             * @description The BORME gazette. It has no page per company; acts are published per province and day.
+             * @example https://www.boe.es/diario_borme/
+             */
+            borme_url: string;
+            /**
+             * Constituted On
+             * @description Date of the incorporation (Constitución) act, when BORME published it (2009 on).
+             */
+            constituted_on?: string | null;
+            /**
+             * Data As Of
+             * @description Date of the company's latest BORME act, the date of the last update of its data.
+             */
+            data_as_of?: string | null;
+            /**
+             * Moved From Eu Id
+             * @description The company's earlier register sheet in another province, when known.
+             */
+            moved_from_eu_id?: string | null;
+            /**
+             * Moved To Eu Id
+             * @description The company's later register sheet in another province, when known.
+             */
+            moved_to_eu_id?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `es_register`.
+             * @default es_register
+             * @constant
+             */
+            object: "es_register";
+            /**
+             * Operations Started On
+             * @description Start of operations (Comienzo de operaciones) as the incorporation act states it.
+             */
+            operations_started_on?: string | null;
+            /**
+             * Register Status
+             * @description `status_kind` as a label.
+             * @example Active
+             */
+            register_status?: string | null;
+            /**
+             * Register Status Date
+             * @description Date of the act that set the current status.
+             */
+            register_status_date?: string | null;
+            /**
+             * Status Kind
+             * @description The company's register status from its BORME acts: `active`; `in_liquidation` (dissolved, being wound up); `dissolved`; `extinct` (struck off); `absorbed` (taken over in a merger); `closed_dormant` and `closed_nif_revoked` (register sheet provisionally closed after removal from the tax index or revocation of the tax number; not struck off); `closed_insolvency` (sheet closed after insolvency); `insolvent` (insolvency proceedings).
+             * @example active
+             */
+            status_kind?: ("active" | "in_liquidation" | "dissolved" | "extinct" | "absorbed" | "closed_dormant" | "closed_nif_revoked" | "closed_insolvency" | "insolvent") | null;
+            /**
+             * Unipersonal
+             * @description `true` when BORME declared the company a sole-shareholder company (sociedad unipersonal), `false` when it declared the loss of that status, `null` when no act says.
+             */
+            unipersonal?: boolean | null;
+            /**
+             * Website
+             * @description The company website as a BORME act states it.
+             */
+            website?: string | null;
+        };
         /** EuSmeDeclaration */
         EuSmeDeclaration: {
             /**
@@ -2990,7 +3172,7 @@ export interface components {
              * Country
              * @enum {string}
              */
-            country: "DE" | "CH" | "AT" | "GB";
+            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
             /** Eu Id */
             eu_id?: string | null;
             /** Legal Form */
@@ -3742,10 +3924,79 @@ export interface components {
             reason?: string | null;
             /**
              * Status
-             * @description `available`: the chronological register history is available and the timelines below are populated. `not_available`: no extract exists for this company — the Swiss commercial register and Companies House publish none, Austrian history is not available yet, and for a German company none has been retrieved yet (`fetch_realtime=true` retrieves it). The register timelines are then empty and the call is not charged. Swiss companies and UK companies still receive their legal-status timeline from the Swiss Official Gazette of Commerce (SHAB) and Companies House respectively.
+             * @description `available`: the chronological register history is available and the timelines below are populated. For a UK company it is built from Companies House data, which has no chronological extract: the incorporation (`first_entry`), dated name changes (`names`), the current registered office (`business_addresses`, undated) and the current officers' appointments (`board_changes`). `not_available`: no extract exists for this company — the Swiss commercial register and the Irish Companies Registration Office (CRO) publish none, none is offered for Spanish companies, Austrian history is not available yet, for a UK company no dated Companies House data is held yet, and for a German company none has been retrieved yet (`fetch_realtime=true` retrieves it). The register timelines are then empty and the call is not charged. Swiss companies and UK companies still receive their legal-status timeline from the Swiss Official Gazette of Commerce (SHAB) and Companies House respectively, Irish companies theirs from the CRO register, and Spanish companies theirs from the official gazette BORME (from 2009 on).
              * @enum {string}
              */
             status: "available" | "not_available";
+        };
+        /**
+         * IeFilingStatusBlock
+         * @description The company's filing facts on the Irish Companies Registration Office (CRO) register.
+         *
+         *     Present for Irish (IE) companies. Dates are as the register states them;
+         *     `annual_return_overdue` is evaluated on the day of the response. An
+         *     overdue annual return is a filing fact, not a strike-off: the CRO may later
+         *     list such a company for strike-off, and `register_status` then says so.
+         *     Source: Companies Registration Office (CRO); contains Irish Public Sector
+         *     Data licensed under a Creative Commons Attribution 4.0 International
+         *     (CC BY 4.0) licence.
+         */
+        IeFilingStatusBlock: {
+            /**
+             * Annual Return Overdue
+             * @description `true` when `next_annual_return_due` is before today and the company is not dissolved. `false` for a dissolved company. `null` when no date is known. Overdue does not mean struck off: see `register_status`.
+             */
+            annual_return_overdue?: boolean | null;
+            /**
+             * Company Number
+             * @description CRO company number, without leading zeros.
+             * @example 368047
+             */
+            company_number?: string | null;
+            /**
+             * Cro Search Url
+             * @description The CRO's public company search (CORE). It has no stable link per company: search for `company_number` there. Copies of filed documents are sold by the CRO.
+             * @example https://core.cro.ie/
+             */
+            cro_search_url: string;
+            /**
+             * Data As Of
+             * @description Date of the register data the block was read from.
+             */
+            data_as_of?: string | null;
+            /**
+             * Last Accounts Made Up To
+             * @description End of the period covered by the latest accounts filed with the CRO.
+             */
+            last_accounts_made_up_to?: string | null;
+            /**
+             * Last Annual Return On
+             * @description Date of the latest annual return filed with the CRO.
+             */
+            last_annual_return_on?: string | null;
+            /**
+             * Next Annual Return Due
+             * @description Next annual return date the CRO states for the company.
+             */
+            next_annual_return_due?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `ie_filing_status`.
+             * @default ie_filing_status
+             * @constant
+             */
+            object: "ie_filing_status";
+            /**
+             * Register Status
+             * @description Company status as the CRO states it, e.g. `Normal`, `Strike Off Listed`, `Liquidation`, `Dissolved`.
+             * @example Normal
+             */
+            register_status?: string | null;
+            /**
+             * Register Status Date
+             * @description Date the CRO gives for the current `register_status`.
+             */
+            register_status_date?: string | null;
         };
         /**
          * IncomeStatementPositions
@@ -3950,7 +4201,7 @@ export interface components {
             case_number?: string | null;
             /**
              * Category
-             * @description Event type, in the shared German vocabulary: `Sicherungsmaßnahmen`, `Eröffnungen`, `Abweisungen mangels Masse`, `Aufhebung Sicherungsmaßnahmen`, `Aufhebung des Verfahrens`, `Auflösung durch Gesellschafterbeschluss`, `Auflösung mit Fortführung`, `Auflösung`. Swiss Official Gazette of Commerce (SHAB) notices for Swiss companies: `Konkurseröffnung`, `Einstellung mangels Aktiven`, `Schluss des Konkursverfahrens`, `Widerruf des Konkurses`, `Provisorische Nachlassstundung`, `Definitive Nachlassstundung`, `Aufhebung der Nachlassstundung`, `Bestätigung des Nachlassvertrages`, `Nachlassvertrag mit Vermögensabtretung`. Companies House insolvency cases and statuses (`companies_house`), in English: `Winding-up order`, `Creditors' voluntary liquidation`, `Members' voluntary liquidation` (solvent), `Overseas winding up`, `Winding up concluded`, `Administration`, `Administration ended`, `Company voluntary arrangement`, `Company voluntary arrangement ended`, `Receivership`, `Receivership ended`, `Moratorium`, `Moratorium ended`, `Restructuring plan`, `Proposal to strike off`.
+             * @description Event type, in the shared German vocabulary: `Sicherungsmaßnahmen`, `Eröffnungen`, `Abweisungen mangels Masse`, `Aufhebung Sicherungsmaßnahmen`, `Aufhebung des Verfahrens`, `Auflösung durch Gesellschafterbeschluss`, `Auflösung mit Fortführung`, `Auflösung`, `Fortsetzung der Gesellschaft` (registered continuation of a dissolved company). Swiss Official Gazette of Commerce (SHAB) notices for Swiss companies: `Konkurseröffnung`, `Einstellung mangels Aktiven`, `Schluss des Konkursverfahrens`, `Widerruf des Konkurses`, `Provisorische Nachlassstundung`, `Definitive Nachlassstundung`, `Aufhebung der Nachlassstundung`, `Bestätigung des Nachlassvertrages`, `Nachlassvertrag mit Vermögensabtretung`. Companies House insolvency cases and statuses (`companies_house`), in English: `Winding-up order`, `Creditors' voluntary liquidation`, `Members' voluntary liquidation` (solvent), `Overseas winding up`, `Winding up concluded`, `Administration`, `Administration ended`, `Company voluntary arrangement`, `Company voluntary arrangement ended`, `Receivership`, `Receivership ended`, `Moratorium`, `Moratorium ended`, `Restructuring plan`, `Proposal to strike off`. The Irish Companies Registration Office (`cro`): `Proposal to strike off` (a company on the strike-off list).
              * @example Auflösung durch Gesellschafterbeschluss
              */
             category: string;
@@ -4014,9 +4265,9 @@ export interface components {
             self_administration: boolean;
             /**
              * Sources
-             * @description Register or official publication venue recording this event: the commercial register, Insolvenzbekanntmachungen, the Swiss Official Gazette of Commerce (SHAB), the Austrian Firmenbuch, or Companies House.
+             * @description Register or official publication venue recording this event: the commercial register, Insolvenzbekanntmachungen, the Swiss Official Gazette of Commerce (SHAB), the Austrian Firmenbuch, Companies House, or the Irish Companies Registration Office (CRO).
              */
-            sources?: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house")[];
+            sources?: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house" | "cro")[];
         };
         /**
          * LeiGraphBlock
@@ -4438,6 +4689,11 @@ export interface components {
              */
             date_of_birth?: string | null;
             /**
+             * Display Name
+             * @description UK and Spanish officers only: the name in reading order and readable case (Companies House `MCDONALD`, `RONALD JAMES` → `Ronald James McDonald`; BORME `GARCIA LOPEZ JUAN` → `Juan Garcia Lopez`). `first_name`, `last_name` and `full_name` keep the register spelling. Null for other countries.
+             */
+            display_name?: string | null;
+            /**
              * First Name
              * @description Given name.
              */
@@ -4466,9 +4722,14 @@ export interface components {
             object: "person";
             /**
              * Title
-             * @description Honorific or academic title (e.g. `Dr.`).
+             * @description Honorific or academic title before the name (e.g. `Dr.`).
              */
             title?: string | null;
+            /**
+             * Title After
+             * @description Academic title after the name (Austrian post-nominal degrees, e.g. `MBA`, `MSc`).
+             */
+            title_after?: string | null;
         };
         /**
          * Phone
@@ -4669,7 +4930,7 @@ export interface components {
          * Rechtsform
          * @enum {string}
          */
-        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)";
+        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)";
         /**
          * RegisterCourt
          * @enum {string}
@@ -4679,7 +4940,7 @@ export interface components {
          * RegisterType
          * @enum {string}
          */
-        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR";
+        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM";
         /**
          * RelatedCompany
          * @description Reference to a related company (parent or subsidiary).
@@ -4782,7 +5043,7 @@ export interface components {
              * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
             /**
              * Cpv Award Codes
              * @description CPV (Common Procurement Vocabulary) codes from public-procurement awards.
@@ -4790,7 +5051,7 @@ export interface components {
             cpv_award_codes?: string[];
             /**
              * Display Name
-             * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). Identical for the same company on every endpoint.
+             * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
              */
             display_name: string;
             /**
@@ -5035,7 +5296,7 @@ export interface components {
             reason?: string | null;
             /**
              * Status
-             * @description Coverage status. `available`: cap table available and returned; `not_applicable`: legal form does not file a Gesellschafterliste, or the company is Austrian (no shareholder data yet), or British (no UK register publishes a shareholder list; persons with significant control are on the UBO endpoint); `not_filed`: filing expected but not yet received; `token_limit_reached`: filing too large to process.
+             * @description Coverage status. `available`: cap table available and returned; `not_applicable`: legal form does not file a Gesellschafterliste, or the company is Austrian (no shareholder data yet), or Irish (the CRO publishes no shareholder list as open data), or Spanish (shareholder lists are not public), or British (no UK register publishes a shareholder list; persons with significant control are on the UBO endpoint); `not_filed`: filing expected but not yet received; `token_limit_reached`: filing too large to process.
              * @default not_filed
              * @enum {string}
              */
@@ -5830,7 +6091,7 @@ export interface components {
             reason?: string | null;
             /**
              * Status
-             * @description Coverage status. `available`: chain fully resolved to natural persons, or German unresolved branches sum to ≤25 % effective share and cannot hide a beneficial owner. For UK companies, all control branches must be resolved with no protected or unidentified person with significant control. `partial`: an unresolved branch could hide a beneficial owner, or a UK person with significant control is protected or unidentified; `not_applicable`: legal form does not file a Gesellschafterliste, the company is Austrian (no shareholder data yet), or a UK company is exempt from keeping a register of persons with significant control; `not_filed`: filing expected but not yet received (for a UK company: no current person with significant control on file).
+             * @description Coverage status. `available`: chain fully resolved to natural persons, or German unresolved branches sum to ≤25 % effective share and cannot hide a beneficial owner. For UK companies, all control branches must be resolved with no protected or unidentified person with significant control. `partial`: an unresolved branch could hide a beneficial owner, or a UK person with significant control is protected or unidentified; `not_applicable`: legal form does not file a Gesellschafterliste, the company is Austrian (no shareholder data yet), or Irish (the beneficial-ownership register is closed to the public), or Spanish (beneficial owners are not public), or a UK company is exempt from keeping a register of persons with significant control; `not_filed`: filing expected but not yet received (for a UK company: no current person with significant control on file).
              * @default not_filed
              * @enum {string}
              */
@@ -6253,9 +6514,9 @@ export interface components {
             section?: string | null;
             /**
              * Source Classification
-             * @description Classification version the code was originally recorded in, when different from canonical WZ 2025: WZ 2008, NACE Rev. 2, NACE Rev. 2.1 or ÖNACE 2025, Austria's official national version of NACE Rev. 2.1, for Austrian companies; or UK SIC 2007, the company's own declaration, for UK companies (published as declared; `source_title` is null for it).
+             * @description Classification version the code was originally recorded in, when different from canonical WZ 2025: WZ 2008, NACE Rev. 2, NACE Rev. 2.1 or ÖNACE 2025, Austria's official national version of NACE Rev. 2.1, for Austrian companies; UK SIC 2007, the company's own declaration, for UK companies (published as declared; `source_title` is null for it); or CNAE-2009 / CNAE-2025, Spain's national versions of NACE Rev. 2 / Rev. 2.1, as stated in a Spanish company's object (`source_title` is null for them).
              */
-            source_classification?: ("wz_2008" | "nace_rev_2" | "nace_rev_2_1" | "oenace_2025" | "uk_sic_2007") | null;
+            source_classification?: ("wz_2008" | "nace_rev_2" | "nace_rev_2_1" | "oenace_2025" | "uk_sic_2007" | "cnae_2009" | "cnae_2025") | null;
             /**
              * Source Code
              * @description The code as originally recorded in that version.
@@ -6374,7 +6635,7 @@ export interface operations {
                 /** @description Maximum number of suggestions to return. Hard upper bound is 25. */
                 limit?: number;
                 /** @description Restrict all suggestions to the company register: DE, CH, AT or GB. Case-insensitive; omitted searches all countries. */
-                country?: ("DE" | "CH" | "AT" | "GB") | null;
+                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES") | null;
                 /** @description When `true`, search the German company registers live for the keyword and include any companies not yet known to firmendata, so newly founded companies appear in the suggestions of this same response. Not run when `country` is set to a country other than DE. Adds upstream latency (typically a few seconds) and a higher credit cost. Refresh failures never fail the request — `freshness.realtime_fetching_status` reports the outcome and the local suggestions are returned regardless. */
                 fetch_realtime?: boolean;
             };
@@ -7440,7 +7701,7 @@ export interface operations {
     getCompanyHistory: {
         parameters: {
             query?: {
-                /** @description Affects German (DE) and UK (GB) companies; ignored for Swiss (CH) and Austrian (AT) companies, with no realtime surcharge. When `true`, refresh the chronological register history from the German registries, or a UK (GB) company's status from Companies House, before responding. Adds upstream latency (typically several seconds). Refresh failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
+                /** @description Affects German (DE) and UK (GB) companies; ignored for Swiss (CH) and Austrian (AT) companies, with no realtime surcharge. When `true`, refresh the chronological register history from the German registries, or a UK (GB) company's profile, status and officers from Companies House, before responding. Adds upstream latency (typically several seconds). Refresh failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
                 fetch_realtime?: boolean;
             };
             header?: never;
