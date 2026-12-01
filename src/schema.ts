@@ -2170,6 +2170,8 @@ export interface components {
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
              */
             display_name: string;
+            /** @description Current officers of a UK (GB) company who are disqualified today on the Companies House register of disqualified directors (orders, undertakings, sanctions): officer name and role, type, statutory section, start and end date and the companies the conduct related to. Matched by the Companies House person number. `null` for other countries; `count: 0` when no current officer is disqualified. Removed or ended disqualifications drop out with the next weekly snapshot. Source: Companies House; contains public sector information licensed under the Open Government Licence v3.0. */
+            disqualified_officers?: components["schemas"]["DisqualifiedOfficersBlock"] | null;
             /**
              * Documents
              * @description Downloadable register documents available for this company (Aktueller Abdruck, Chronologischer Abdruck, Liste der Gesellschafter, Articles of Association — Gesellschaftsvertrag / Satzung / Statut depending on legal form, Anmeldung, Musterprotokoll). Use `GET /companies/{eu_id}/documents/download` to obtain a presigned URL for any entry.
@@ -2266,6 +2268,8 @@ export interface components {
              * @constant
              */
             object: "company";
+            /** @description Semi-annual UK payment practices and performance reports since 2017: average days to pay, shares paid within 30, 31–60 and over 60 days, share not paid within agreed terms, standard payment terms, e-invoicing and supply-chain finance indicators, attributed strictly to the filing entity. `null` unless the company is a UK (GB) company with published reports on record. Source: GOV.UK / Department for Business and Trade; contains public sector information licensed under the Open Government Licence v3.0. */
+            payment_practices?: components["schemas"]["PaymentPracticesBlock"] | null;
             /** @description The register entry this company's entry continues, when the register records one (seat move, court transfer, change of legal form or continuing merger). `null` when none is recorded. */
             previous_registration?: components["schemas"]["PreviousRegistration"] | null;
             /**
@@ -2983,6 +2987,88 @@ export interface components {
              * @constant
              */
             status: "not_available";
+        };
+        /**
+         * DisqualifiedOfficer
+         * @description A current officer of the company who is currently disqualified.
+         */
+        DisqualifiedOfficer: {
+            /**
+             * Disqualifications
+             * @description Running disqualifications, most recent start first.
+             */
+            disqualifications?: components["schemas"]["OfficerDisqualification"][];
+            /**
+             * Disqualified Until
+             * @description Latest end date among the officer's running disqualifications; `null` when one of them has no end date (`open_ended`).
+             */
+            disqualified_until?: string | null;
+            /**
+             * Name
+             * @description Officer name as on the company's officer record (see `management`).
+             */
+            name: string;
+            /**
+             * Object
+             * @description Discriminator. Always `disqualified_officer`.
+             * @default disqualified_officer
+             * @constant
+             */
+            object: "disqualified_officer";
+            /**
+             * Open Ended
+             * @description True when a running disqualification has no end date (sanctions).
+             * @default false
+             */
+            open_ended: boolean;
+            /**
+             * Role
+             * @description Officer role label as filed.
+             */
+            role?: string | null;
+            /**
+             * Role Code
+             * @description Stable machine-readable role code (as in `management`).
+             */
+            role_code?: string | null;
+        };
+        /**
+         * DisqualifiedOfficersBlock
+         * @description Current officers of a UK company who appear on the Companies House
+         *     register of disqualified directors with a disqualification running today.
+         *
+         *     Officers are matched to the register by the Companies House person number,
+         *     never by name. The register is a weekly full snapshot: a disqualification
+         *     that ends, or that Companies House removes, disappears with the next
+         *     snapshot (within 7 days). No address, date of birth, nationality, court or
+         *     case number is served. Source: Companies House. Contains public sector
+         *     information licensed under the Open Government Licence v3.0.
+         */
+        DisqualifiedOfficersBlock: {
+            /**
+             * Attribution
+             * @description Required attribution text.
+             */
+            attribution: string;
+            /**
+             * Count
+             * @description Number of distinct current officers currently disqualified.
+             */
+            count: number;
+            /**
+             * Data As Of
+             * @description Date of the Companies House disqualified-directors snapshot used.
+             */
+            data_as_of?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `disqualified_officers`.
+             * @default disqualified_officers
+             * @constant
+             */
+            object: "disqualified_officers";
+            /** Officers */
+            officers?: components["schemas"]["DisqualifiedOfficer"][];
         };
         /** DocumentsCoverage */
         DocumentsCoverage: {
@@ -4560,6 +4646,47 @@ export interface components {
          */
         NotificationType: "webhook" | "email";
         /**
+         * OfficerDisqualification
+         * @description One running disqualification of a UK officer, as the Companies House
+         *     register of disqualified directors lists it.
+         */
+        OfficerDisqualification: {
+            /**
+             * Company Names
+             * @description Names of the companies the conduct related to, as the register lists them (empty for sanctions).
+             */
+            company_names?: string[];
+            /**
+             * End Date
+             * @description Last day of the disqualification; `null` when it has no end date (sanctions).
+             */
+            end_date?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `officer_disqualification`.
+             * @default officer_disqualification
+             * @constant
+             */
+            object: "officer_disqualification";
+            /**
+             * Section
+             * @description Statutory basis as the register states it.
+             * @example CDDA 1986 S7
+             * @example SAMLA 2018 S3A
+             */
+            section?: string | null;
+            /**
+             * Start Date
+             * @description First day of the disqualification.
+             */
+            start_date?: string | null;
+            /**
+             * Type
+             * @description `order` (a court disqualification order), `undertaking` (a disqualification undertaking accepted by the Secretary of State) or `sanction` (a director disqualification sanction under the Sanctions and Anti-Money Laundering Act 2018).
+             */
+            type?: ("order" | "undertaking" | "sanction") | null;
+        };
+        /**
          * OrganizationRef
          * @description Reference to another organisation (parent, subsidiary, shareholder org).
          */
@@ -4657,6 +4784,173 @@ export interface components {
              * @default false
              */
             total_is_capped: boolean;
+        };
+        /**
+         * PaymentPracticeReport
+         * @description One UK payment practices and performance report for a single reporting period.
+         *
+         *     Published semi-annually by qualifying large UK companies and LLPs under the
+         *     Reporting on Payment Practices and Performance Regulations 2017.
+         *     Source: GOV.UK / Department for Business and Trade (Open Government Licence v3.0).
+         */
+        PaymentPracticeReport: {
+            /**
+             * Average Days To Pay
+             * @description Average number of days taken to pay invoices in the reporting period.
+             */
+            average_days_to_pay?: number | null;
+            /**
+             * E Invoicing Offered
+             * @description Whether e-invoicing is offered to suppliers.
+             */
+            e_invoicing_offered?: boolean | null;
+            /**
+             * Filing Date
+             * Format: date
+             * @description Date the report was filed on GOV.UK.
+             */
+            filing_date: string;
+            /**
+             * Longest Standard Payment Period Days
+             * @description Longest standard payment period in days, when a range is stated.
+             */
+            longest_standard_payment_period_days?: number | null;
+            /**
+             * Maximum Contractual Payment Period Days
+             * @description Maximum contractual payment period in days.
+             */
+            maximum_contractual_payment_period_days?: number | null;
+            /**
+             * Object
+             * @description Discriminator. Always `payment_practice_report`.
+             * @default payment_practice_report
+             * @constant
+             */
+            object: "payment_practice_report";
+            /**
+             * Participates In Payment Codes
+             * @description Payment code(s) the company participates in (e.g. Prompt Payment Code), `null` when the company does not participate.
+             */
+            participates_in_payment_codes?: string | null;
+            /**
+             * Payments Made
+             * @description Whether the company made payments under qualifying contracts in the period.
+             */
+            payments_made: boolean;
+            /**
+             * Pct Not Paid Due To Dispute
+             * @description Share of invoices not paid within agreed terms due to dispute (percent, 0–100).
+             */
+            pct_not_paid_due_to_dispute?: number | null;
+            /**
+             * Pct Not Paid Within Terms
+             * @description Share of invoices not paid within agreed payment terms (percent, 0–100).
+             */
+            pct_not_paid_within_terms?: number | null;
+            /**
+             * Pct Paid 31 To 60 Days
+             * @description Share of invoices paid between 31 and 60 days (percent, 0–100).
+             */
+            pct_paid_31_to_60_days?: number | null;
+            /**
+             * Pct Paid Over 60 Days
+             * @description Share of invoices paid later than 60 days (percent, 0–100).
+             */
+            pct_paid_over_60_days?: number | null;
+            /**
+             * Pct Paid Within 30 Days
+             * @description Share of invoices paid within 30 days (percent, 0–100).
+             */
+            pct_paid_within_30_days?: number | null;
+            /**
+             * Period End
+             * Format: date
+             * @description End date of the reporting period.
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             * @description Start date of the reporting period.
+             */
+            period_start: string;
+            /**
+             * Qualifying Contracts
+             * @description Whether the company had qualifying contracts in the reporting period.
+             */
+            qualifying_contracts: boolean;
+            /**
+             * Report Id
+             * @description GOV.UK payment practices report identifier.
+             */
+            report_id: number;
+            /**
+             * Report Url
+             * @description Direct link to the published report on GOV.UK.
+             * @example https://check-payment-practices.service.gov.uk/report/2
+             */
+            report_url: string;
+            /**
+             * Shortest Standard Payment Period Days
+             * @description Shortest (or only) standard payment period in days.
+             */
+            shortest_standard_payment_period_days?: number | null;
+            /**
+             * Standard Payment Terms
+             * @description Narrative summary of the company's standard payment terms as filed.
+             */
+            standard_payment_terms?: string | null;
+            /**
+             * Supply Chain Finance Offered
+             * @description Whether supply-chain finance is offered to suppliers.
+             */
+            supply_chain_finance_offered?: boolean | null;
+        };
+        /**
+         * PaymentPracticesBlock
+         * @description Published UK payment practices reports for a qualifying large UK company or LLP.
+         *
+         *     Reports are attributed strictly to the filing entity (parent-group filings
+         *     are never copied to subsidiaries). Present for UK (`GB`) companies with at
+         *     least one plausible published report; `null` otherwise.
+         *     Source: GOV.UK / Department for Business and Trade (Open Government Licence v3.0).
+         */
+        PaymentPracticesBlock: {
+            /**
+             * Attribution
+             * @description Required attribution for UK payment practices data (OGL v3.0).
+             */
+            attribution: string;
+            /**
+             * Data As Of
+             * @description Date the payment practices export was last refreshed.
+             */
+            data_as_of?: string | null;
+            /** @description Most recent published payment practices report (by reporting period end). */
+            latest: components["schemas"]["PaymentPracticeReport"];
+            /**
+             * Object
+             * @description Discriminator. Always `payment_practices`.
+             * @default payment_practices
+             * @constant
+             */
+            object: "payment_practices";
+            /**
+             * Report Count
+             * @description Number of published reporting periods included in `reports`.
+             */
+            report_count: number;
+            /**
+             * Reports
+             * @description All published payment practices reports for this company, newest reporting period first.
+             */
+            reports?: components["schemas"]["PaymentPracticeReport"][];
+            /**
+             * Source Url
+             * @description Link to the company's published reports listing on GOV.UK.
+             * @example https://check-payment-practices.service.gov.uk/company/01070807/reports
+             */
+            source_url: string;
         };
         /**
          * Person
