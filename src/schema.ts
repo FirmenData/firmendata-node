@@ -2170,6 +2170,8 @@ export interface components {
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
              */
             display_name: string;
+            /** @description Current officers of a UK (GB) company who are disqualified today on the Companies House register of disqualified directors (orders, undertakings, sanctions): officer name and role, type, statutory section, start and end date and the companies the conduct related to. Matched by the Companies House person number. `null` for other countries; `count: 0` when no current officer is disqualified. Removed or ended disqualifications drop out with the next weekly snapshot. Source: Companies House; contains public sector information licensed under the Open Government Licence v3.0. */
+            disqualified_officers?: components["schemas"]["DisqualifiedOfficersBlock"] | null;
             /**
              * Documents
              * @description Downloadable register documents available for this company (Aktueller Abdruck, Chronologischer Abdruck, Liste der Gesellschafter, Articles of Association — Gesellschaftsvertrag / Satzung / Statut depending on legal form, Anmeldung, Musterprotokoll). Use `GET /companies/{eu_id}/documents/download` to obtain a presigned URL for any entry.
@@ -2985,6 +2987,88 @@ export interface components {
              * @constant
              */
             status: "not_available";
+        };
+        /**
+         * DisqualifiedOfficer
+         * @description A current officer of the company who is currently disqualified.
+         */
+        DisqualifiedOfficer: {
+            /**
+             * Disqualifications
+             * @description Running disqualifications, most recent start first.
+             */
+            disqualifications?: components["schemas"]["OfficerDisqualification"][];
+            /**
+             * Disqualified Until
+             * @description Latest end date among the officer's running disqualifications; `null` when one of them has no end date (`open_ended`).
+             */
+            disqualified_until?: string | null;
+            /**
+             * Name
+             * @description Officer name as on the company's officer record (see `management`).
+             */
+            name: string;
+            /**
+             * Object
+             * @description Discriminator. Always `disqualified_officer`.
+             * @default disqualified_officer
+             * @constant
+             */
+            object: "disqualified_officer";
+            /**
+             * Open Ended
+             * @description True when a running disqualification has no end date (sanctions).
+             * @default false
+             */
+            open_ended: boolean;
+            /**
+             * Role
+             * @description Officer role label as filed.
+             */
+            role?: string | null;
+            /**
+             * Role Code
+             * @description Stable machine-readable role code (as in `management`).
+             */
+            role_code?: string | null;
+        };
+        /**
+         * DisqualifiedOfficersBlock
+         * @description Current officers of a UK company who appear on the Companies House
+         *     register of disqualified directors with a disqualification running today.
+         *
+         *     Officers are matched to the register by the Companies House person number,
+         *     never by name. The register is a weekly full snapshot: a disqualification
+         *     that ends, or that Companies House removes, disappears with the next
+         *     snapshot (within 7 days). No address, date of birth, nationality, court or
+         *     case number is served. Source: Companies House. Contains public sector
+         *     information licensed under the Open Government Licence v3.0.
+         */
+        DisqualifiedOfficersBlock: {
+            /**
+             * Attribution
+             * @description Required attribution text.
+             */
+            attribution: string;
+            /**
+             * Count
+             * @description Number of distinct current officers currently disqualified.
+             */
+            count: number;
+            /**
+             * Data As Of
+             * @description Date of the Companies House disqualified-directors snapshot used.
+             */
+            data_as_of?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `disqualified_officers`.
+             * @default disqualified_officers
+             * @constant
+             */
+            object: "disqualified_officers";
+            /** Officers */
+            officers?: components["schemas"]["DisqualifiedOfficer"][];
         };
         /** DocumentsCoverage */
         DocumentsCoverage: {
@@ -4561,6 +4645,47 @@ export interface components {
          * @enum {string}
          */
         NotificationType: "webhook" | "email";
+        /**
+         * OfficerDisqualification
+         * @description One running disqualification of a UK officer, as the Companies House
+         *     register of disqualified directors lists it.
+         */
+        OfficerDisqualification: {
+            /**
+             * Company Names
+             * @description Names of the companies the conduct related to, as the register lists them (empty for sanctions).
+             */
+            company_names?: string[];
+            /**
+             * End Date
+             * @description Last day of the disqualification; `null` when it has no end date (sanctions).
+             */
+            end_date?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `officer_disqualification`.
+             * @default officer_disqualification
+             * @constant
+             */
+            object: "officer_disqualification";
+            /**
+             * Section
+             * @description Statutory basis as the register states it.
+             * @example CDDA 1986 S7
+             * @example SAMLA 2018 S3A
+             */
+            section?: string | null;
+            /**
+             * Start Date
+             * @description First day of the disqualification.
+             */
+            start_date?: string | null;
+            /**
+             * Type
+             * @description `order` (a court disqualification order), `undertaking` (a disqualification undertaking accepted by the Secretary of State) or `sanction` (a director disqualification sanction under the Sanctions and Anti-Money Laundering Act 2018).
+             */
+            type?: ("order" | "undertaking" | "sanction") | null;
+        };
         /**
          * OrganizationRef
          * @description Reference to another organisation (parent, subsidiary, shareholder org).
