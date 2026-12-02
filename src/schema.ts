@@ -269,6 +269,17 @@ export interface paths {
          *     - **Group relationships** — parent company and known subsidiaries sourced from consolidated filings, and — for a company that no longer publishes its own accounts — a link to the parent whose group accounts carry its current figures (`group_accounts`)
          *     - **Filed Bilanzen** — list of Jahresabschluss and Konzernabschluss filings with type and publication date (PDF downloads are not exposed in v1)
          *
+         *     ### Live refresh
+         *
+         *     Pass `fetch_realtime=true` to check for new Bundesanzeiger filings via the
+         *     Unternehmensregister (DE) or new Companies House accounts (GB), and include
+         *     newly processed figures in the response. A live call costs 20 credits and
+         *     typically adds several seconds. For a German company already checked today
+         *     (UTC), the endpoint returns the stored result at the realtime price without
+         *     making another register request. If the German refresh exceeds its budget of
+         *     about 75 seconds, the endpoint returns stored data with `platform_unavailable`
+         *     while the fetch finishes in the background. Retry later to get the new figures.
+         *
          *     ### Two levels of detail
          *
          *     **Detailed (default)** — `GET /v1/companies/{eu_id}/financials`
@@ -7942,6 +7953,8 @@ export interface operations {
     getCompanyFinancials: {
         parameters: {
             query?: {
+                /** @description Affects German (DE) and Companies House (GB) companies. Other companies and UK charities ignore the flag and incur no realtime surcharge. When `true`, check for new annual accounts before building the response. Adds upstream latency (typically several seconds). On refresh failure, the response includes the most recent available data. */
+                fetch_realtime?: boolean;
                 /** @description Detail level. Default `true`: every filed P&L, assets and liabilities-and-equity row at every depth in `history.profit_and_loss`, `history.assets` and `history.liabilities_and_equity`. Pass `details=false` for the lean response: those arrays stay empty, and each year keeps only its top-level positions in `history.metrics[].balance_sheet` / `.income_statement`. Same credit cost. */
                 details?: boolean;
                 /**
