@@ -117,7 +117,9 @@ export interface paths {
          *     - **Identity & registration** — names, legal form, register entry, founding dates, registered address
          *     - **Financial headline** — latest-year revenue, profit, assets, liabilities, equity, employee count
          *     - **Business & industry** — trade description, products, primary WZ 2025 code with the full category tree
-         *     - **Management** — register entry members (managing directors, authorised signatories, supervisory board)
+         *     - **People** — management, authorised signatories, and statutory auditors named in the register
+         *     - **VAT check** — latest EU VIES result for the displayed VAT number
+         *     - **Public procurement** — notices (TED) naming the company as buyer or winner
          *     - **Ownership (LEI graph)** — direct parent and the first 25 direct subsidiaries via GLEIF, with the total count
          *     - **Contact & web presence** — primary domain, Impressum URL, primary email, phone and fax numbers, and discovered social profiles
          *     - **Charity (UK)** — for a UK registered charity: Register of Charities number and status, gross charity income and expenditure by financial year (not turnover), classification and area of operation, from the Charity Commission for England and Wales (Open Government Licence v3.0)
@@ -2138,6 +2140,16 @@ export interface components {
              * @description Required attribution for this company's data; display it wherever you show the data.
              */
             attribution?: string | null;
+            /**
+             * Auditors
+             * @description The company's statutory auditor where the register names one (Switzerland)
+             */
+            auditors?: components["schemas"]["Member"][];
+            /**
+             * Authorised Signatories
+             * @description Persons authorised to sign for the company without being on the management board (German/Austrian Prokura, Swiss Zeichnungsberechtigte)
+             */
+            authorised_signatories?: components["schemas"]["Member"][];
             /** @description Business profile (products, segments, keywords). `null` when no products, segments, or keywords are available. */
             business_info?: components["schemas"]["BusinessBlock"] | null;
             /**
@@ -2170,6 +2182,8 @@ export interface components {
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
              */
             display_name: string;
+            /** @description Current officers of a UK (GB) company who are disqualified today on the Companies House register of disqualified directors (orders, undertakings, sanctions): officer name and role, type, statutory section, start and end date and the companies the conduct related to. Matched by the Companies House person number. `null` for other countries; `count: 0` when no current officer is disqualified. Removed or ended disqualifications drop out with the next weekly snapshot. Source: Companies House; contains public sector information licensed under the Open Government Licence v3.0. */
+            disqualified_officers?: components["schemas"]["DisqualifiedOfficersBlock"] | null;
             /**
              * Documents
              * @description Downloadable register documents available for this company (Aktueller Abdruck, Chronologischer Abdruck, Liste der Gesellschafter, Articles of Association — Gesellschaftsvertrag / Satzung / Statut depending on legal form, Anmeldung, Musterprotokoll). Use `GET /companies/{eu_id}/documents/download` to obtain a presigned URL for any entry.
@@ -2256,7 +2270,7 @@ export interface components {
             lei_graph?: components["schemas"]["LeiGraphBlock"] | null;
             /**
              * Management
-             * @description Management members from the register entry (managing directors, authorised signatories, supervisory board). Excludes non-management roles like Rechtsträger and Registergericht. Current members only: officers who have left are not listed.
+             * @description Management members from the register entry (managing directors, supervisory board). Excludes non-management roles like Rechtsträger and Registergericht. Current members only: officers who have left are not listed.
              */
             management?: components["schemas"]["Member"][];
             /**
@@ -2266,8 +2280,15 @@ export interface components {
              * @constant
              */
             object: "company";
+            /** @description Semi-annual UK payment practices and performance reports since 2017: average days to pay, shares paid within 30, 31–60 and over 60 days, share not paid within agreed terms, standard payment terms, e-invoicing and supply-chain finance indicators, attributed strictly to the filing entity. `null` unless the company is a UK (GB) company with published reports on record. Source: GOV.UK / Department for Business and Trade; contains public sector information licensed under the Open Government Licence v3.0. */
+            payment_practices?: components["schemas"]["PaymentPracticesBlock"] | null;
             /** @description The register entry this company's entry continues, when the register records one (seat move, court transfer, change of legal form or continuing merger). `null` when none is recorded. */
             previous_registration?: components["schemas"]["PreviousRegistration"] | null;
+            /**
+             * Procurement Notices
+             * @description EU public procurement notices (TED) that name the company as buyer or winner, newest first, at most 50.
+             */
+            procurement_notices?: components["schemas"]["ProcurementNotice"][];
             /**
              * Register Canton
              * @description Swiss companies only: two-letter code of the canton whose commercial register keeps the entry (e.g. `VD`). `null` for every other country.
@@ -2310,6 +2331,8 @@ export interface components {
              * @description VAT identification number (Umsatzsteuer-Identifikationsnummer).
              */
             ust_id_nr?: string | null;
+            /** @description Latest check of `ust_id_nr` against the EU VAT Information Exchange System (VIES). Some member states confirm validity only, never the holder's name and address. */
+            vat_check?: components["schemas"]["VatCheck"] | null;
             /**
              * Vat Verification Source
              * @description How `ust_id_nr` was verified: `vies` = the EU VIES service confirmed the number under this company's name; `uid_register` = the Swiss UID register confirmed an active VAT entry; `revenue_htb` = the Irish Revenue Commissioners' Help to Buy contractor list names this company exactly. `null` when not verified.
@@ -2983,6 +3006,88 @@ export interface components {
              * @constant
              */
             status: "not_available";
+        };
+        /**
+         * DisqualifiedOfficer
+         * @description A current officer of the company who is currently disqualified.
+         */
+        DisqualifiedOfficer: {
+            /**
+             * Disqualifications
+             * @description Running disqualifications, most recent start first.
+             */
+            disqualifications?: components["schemas"]["OfficerDisqualification"][];
+            /**
+             * Disqualified Until
+             * @description Latest end date among the officer's running disqualifications; `null` when one of them has no end date (`open_ended`).
+             */
+            disqualified_until?: string | null;
+            /**
+             * Name
+             * @description Officer name as on the company's officer record (see `management`).
+             */
+            name: string;
+            /**
+             * Object
+             * @description Discriminator. Always `disqualified_officer`.
+             * @default disqualified_officer
+             * @constant
+             */
+            object: "disqualified_officer";
+            /**
+             * Open Ended
+             * @description True when a running disqualification has no end date (sanctions).
+             * @default false
+             */
+            open_ended: boolean;
+            /**
+             * Role
+             * @description Officer role label as filed.
+             */
+            role?: string | null;
+            /**
+             * Role Code
+             * @description Stable machine-readable role code (as in `management`).
+             */
+            role_code?: string | null;
+        };
+        /**
+         * DisqualifiedOfficersBlock
+         * @description Current officers of a UK company who appear on the Companies House
+         *     register of disqualified directors with a disqualification running today.
+         *
+         *     Officers are matched to the register by the Companies House person number,
+         *     never by name. The register is a weekly full snapshot: a disqualification
+         *     that ends, or that Companies House removes, disappears with the next
+         *     snapshot (within 7 days). No address, date of birth, nationality, court or
+         *     case number is served. Source: Companies House. Contains public sector
+         *     information licensed under the Open Government Licence v3.0.
+         */
+        DisqualifiedOfficersBlock: {
+            /**
+             * Attribution
+             * @description Required attribution text.
+             */
+            attribution: string;
+            /**
+             * Count
+             * @description Number of distinct current officers currently disqualified.
+             */
+            count: number;
+            /**
+             * Data As Of
+             * @description Date of the Companies House disqualified-directors snapshot used.
+             */
+            data_as_of?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `disqualified_officers`.
+             * @default disqualified_officers
+             * @constant
+             */
+            object: "disqualified_officers";
+            /** Officers */
+            officers?: components["schemas"]["DisqualifiedOfficer"][];
         };
         /** DocumentsCoverage */
         DocumentsCoverage: {
@@ -3812,7 +3917,7 @@ export interface components {
             object: "freshness";
             /**
              * Realtime Fetching Status
-             * @description Outcome of the realtime fetch attempt for this request (`fetch_realtime=true`). `realtime_fetching_disabled` when the parameter was not set (the default: a cached read) or does not apply to this company's country or this endpoint; `success` when fresh data was merged into the response; otherwise the response falls back to the cached read and this field reports why.
+             * @description Outcome of the realtime fetch attempt for this request (`fetch_realtime=true`). `realtime_fetching_disabled` when the parameter was not set (the default: a cached read) or does not apply to this company's country or this endpoint; `success` when fresh data was merged into the response; otherwise the response falls back to the cached read and this field reports why. If a live German register-file fetch exceeds its time limit of about 75 seconds, the endpoint returns stored data with `platform_unavailable` while the fetch continues in the background, so a retry a minute later usually returns `success`. When the register court has been failing repeatedly, the live fetch is skipped for a few minutes and `platform_unavailable` is returned at once.
              * @enum {string}
              */
             realtime_fetching_status: "success" | "platform_unavailable" | "documents_temporarily_unavailable" | "file_unavailable" | "company_unavailable" | "realtime_fetching_disabled";
@@ -4058,7 +4163,7 @@ export interface components {
             object: "company_industry";
             /**
              * Primary Wz 2025 Code
-             * @description Primary (highest-confidence) WZ 2025 code. Dotted-hierarchy format, e.g. `62.01.9`.
+             * @description Marked primary WZ 2025 code, or the highest-confidence code when none is marked. Dotted-hierarchy format, e.g. `62.01.9`.
              */
             primary_wz_2025_code?: string | null;
             /**
@@ -4140,6 +4245,11 @@ export interface components {
          * @enum {string}
          */
         InsolvencyCategory: "Abweisungen mangels Masse" | "Administration" | "Aufhebung der Nachlassstundung" | "Bestätigung des Nachlassvertrages" | "Company voluntary arrangement" | "Creditors' voluntary liquidation" | "Definitive Nachlassstundung" | "Einstellung mangels Aktiven" | "Eröffnungen" | "Konkurseröffnung" | "Konkursverfahren eröffnet" | "Moratorium" | "Nachlassvertrag mit Vermögensabtretung" | "Nichteröffnung mangels Vermögens" | "Overseas winding up" | "Provisorische Nachlassstundung" | "Receivership" | "Sanierungsverfahren eröffnet" | "Schluss des Konkursverfahrens" | "Schuldenruf" | "Sicherungsmaßnahmen" | "Widerruf des Konkurses" | "Winding-up order";
+        /**
+         * Jurisdiction
+         * @enum {string}
+         */
+        Jurisdiction: "AD" | "AE" | "AF" | "AG" | "AI" | "AL" | "AM" | "AO" | "AQ" | "AR" | "AS" | "AT" | "AU" | "AW" | "AX" | "AZ" | "BA" | "BB" | "BD" | "BE" | "BF" | "BG" | "BH" | "BI" | "BJ" | "BL" | "BM" | "BN" | "BO" | "BQ" | "BR" | "BS" | "BT" | "BV" | "BW" | "BY" | "BZ" | "CA" | "CC" | "CD" | "CF" | "CG" | "CH" | "CI" | "CK" | "CL" | "CM" | "CN" | "CO" | "CR" | "CU" | "CV" | "CW" | "CX" | "CY" | "CZ" | "DE" | "DJ" | "DK" | "DM" | "DO" | "DZ" | "EC" | "EE" | "EG" | "EH" | "ER" | "ES" | "ET" | "FI" | "FJ" | "FK" | "FM" | "FO" | "FR" | "GA" | "GD" | "GE" | "GF" | "GG" | "GH" | "GI" | "GL" | "GM" | "GN" | "GP" | "GQ" | "GR" | "GS" | "GT" | "GU" | "GW" | "GY" | "HK" | "HM" | "HN" | "HR" | "HT" | "HU" | "ID" | "IE" | "IL" | "IM" | "IN" | "IO" | "IQ" | "IR" | "IS" | "IT" | "JE" | "JM" | "JO" | "JP" | "KE" | "KG" | "KH" | "KI" | "KM" | "KN" | "KP" | "KR" | "KW" | "KY" | "KZ" | "LA" | "LB" | "LC" | "LI" | "LK" | "LR" | "LS" | "LT" | "LU" | "LV" | "LY" | "MA" | "MC" | "MD" | "ME" | "MF" | "MG" | "MH" | "MK" | "ML" | "MM" | "MN" | "MO" | "MP" | "MQ" | "MR" | "MS" | "MT" | "MU" | "MV" | "MW" | "MX" | "MY" | "MZ" | "NA" | "NC" | "NE" | "NF" | "NG" | "NI" | "NL" | "NO" | "NP" | "NR" | "NU" | "NZ" | "OM" | "PA" | "PE" | "PF" | "PG" | "PH" | "PK" | "PL" | "PM" | "PN" | "PR" | "PS" | "PT" | "PW" | "PY" | "QA" | "RE" | "RO" | "RS" | "RU" | "RW" | "SA" | "SB" | "SC" | "SD" | "SE" | "SG" | "SH" | "SI" | "SJ" | "SK" | "SL" | "SM" | "SN" | "SO" | "SR" | "SS" | "ST" | "SV" | "SX" | "SY" | "SZ" | "TC" | "TD" | "TF" | "TG" | "TH" | "TJ" | "TK" | "TL" | "TM" | "TN" | "TO" | "TR" | "TT" | "TV" | "TW" | "TZ" | "UA" | "UG" | "UM" | "US" | "UY" | "UZ" | "VA" | "VC" | "VE" | "VG" | "VI" | "VN" | "VU" | "WF" | "WS" | "YE" | "YT" | "ZA" | "ZM" | "ZW";
         /**
          * LegalFormEntry
          * @description A change of legal form.
@@ -4560,6 +4670,47 @@ export interface components {
          */
         NotificationType: "webhook" | "email";
         /**
+         * OfficerDisqualification
+         * @description One running disqualification of a UK officer, as the Companies House
+         *     register of disqualified directors lists it.
+         */
+        OfficerDisqualification: {
+            /**
+             * Company Names
+             * @description Names of the companies the conduct related to, as the register lists them (empty for sanctions).
+             */
+            company_names?: string[];
+            /**
+             * End Date
+             * @description Last day of the disqualification; `null` when it has no end date (sanctions).
+             */
+            end_date?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `officer_disqualification`.
+             * @default officer_disqualification
+             * @constant
+             */
+            object: "officer_disqualification";
+            /**
+             * Section
+             * @description Statutory basis as the register states it.
+             * @example CDDA 1986 S7
+             * @example SAMLA 2018 S3A
+             */
+            section?: string | null;
+            /**
+             * Start Date
+             * @description First day of the disqualification.
+             */
+            start_date?: string | null;
+            /**
+             * Type
+             * @description `order` (a court disqualification order), `undertaking` (a disqualification undertaking accepted by the Secretary of State) or `sanction` (a director disqualification sanction under the Sanctions and Anti-Money Laundering Act 2018).
+             */
+            type?: ("order" | "undertaking" | "sanction") | null;
+        };
+        /**
          * OrganizationRef
          * @description Reference to another organisation (parent, subsidiary, shareholder org).
          */
@@ -4657,6 +4808,173 @@ export interface components {
              * @default false
              */
             total_is_capped: boolean;
+        };
+        /**
+         * PaymentPracticeReport
+         * @description One UK payment practices and performance report for a single reporting period.
+         *
+         *     Published semi-annually by qualifying large UK companies and LLPs under the
+         *     Reporting on Payment Practices and Performance Regulations 2017.
+         *     Source: GOV.UK / Department for Business and Trade (Open Government Licence v3.0).
+         */
+        PaymentPracticeReport: {
+            /**
+             * Average Days To Pay
+             * @description Average number of days taken to pay invoices in the reporting period.
+             */
+            average_days_to_pay?: number | null;
+            /**
+             * E Invoicing Offered
+             * @description Whether e-invoicing is offered to suppliers.
+             */
+            e_invoicing_offered?: boolean | null;
+            /**
+             * Filing Date
+             * Format: date
+             * @description Date the report was filed on GOV.UK.
+             */
+            filing_date: string;
+            /**
+             * Longest Standard Payment Period Days
+             * @description Longest standard payment period in days, when a range is stated.
+             */
+            longest_standard_payment_period_days?: number | null;
+            /**
+             * Maximum Contractual Payment Period Days
+             * @description Maximum contractual payment period in days.
+             */
+            maximum_contractual_payment_period_days?: number | null;
+            /**
+             * Object
+             * @description Discriminator. Always `payment_practice_report`.
+             * @default payment_practice_report
+             * @constant
+             */
+            object: "payment_practice_report";
+            /**
+             * Participates In Payment Codes
+             * @description Payment code(s) the company participates in (e.g. Prompt Payment Code), `null` when the company does not participate.
+             */
+            participates_in_payment_codes?: string | null;
+            /**
+             * Payments Made
+             * @description Whether the company made payments under qualifying contracts in the period.
+             */
+            payments_made: boolean;
+            /**
+             * Pct Not Paid Due To Dispute
+             * @description Share of invoices not paid within agreed terms due to dispute (percent, 0–100).
+             */
+            pct_not_paid_due_to_dispute?: number | null;
+            /**
+             * Pct Not Paid Within Terms
+             * @description Share of invoices not paid within agreed payment terms (percent, 0–100).
+             */
+            pct_not_paid_within_terms?: number | null;
+            /**
+             * Pct Paid 31 To 60 Days
+             * @description Share of invoices paid between 31 and 60 days (percent, 0–100).
+             */
+            pct_paid_31_to_60_days?: number | null;
+            /**
+             * Pct Paid Over 60 Days
+             * @description Share of invoices paid later than 60 days (percent, 0–100).
+             */
+            pct_paid_over_60_days?: number | null;
+            /**
+             * Pct Paid Within 30 Days
+             * @description Share of invoices paid within 30 days (percent, 0–100).
+             */
+            pct_paid_within_30_days?: number | null;
+            /**
+             * Period End
+             * Format: date
+             * @description End date of the reporting period.
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             * @description Start date of the reporting period.
+             */
+            period_start: string;
+            /**
+             * Qualifying Contracts
+             * @description Whether the company had qualifying contracts in the reporting period.
+             */
+            qualifying_contracts: boolean;
+            /**
+             * Report Id
+             * @description GOV.UK payment practices report identifier.
+             */
+            report_id: number;
+            /**
+             * Report Url
+             * @description Direct link to the published report on GOV.UK.
+             * @example https://check-payment-practices.service.gov.uk/report/2
+             */
+            report_url: string;
+            /**
+             * Shortest Standard Payment Period Days
+             * @description Shortest (or only) standard payment period in days.
+             */
+            shortest_standard_payment_period_days?: number | null;
+            /**
+             * Standard Payment Terms
+             * @description Narrative summary of the company's standard payment terms as filed.
+             */
+            standard_payment_terms?: string | null;
+            /**
+             * Supply Chain Finance Offered
+             * @description Whether supply-chain finance is offered to suppliers.
+             */
+            supply_chain_finance_offered?: boolean | null;
+        };
+        /**
+         * PaymentPracticesBlock
+         * @description Published UK payment practices reports for a qualifying large UK company or LLP.
+         *
+         *     Reports are attributed strictly to the filing entity (parent-group filings
+         *     are never copied to subsidiaries). Present for UK (`GB`) companies with at
+         *     least one plausible published report; `null` otherwise.
+         *     Source: GOV.UK / Department for Business and Trade (Open Government Licence v3.0).
+         */
+        PaymentPracticesBlock: {
+            /**
+             * Attribution
+             * @description Required attribution for UK payment practices data (OGL v3.0).
+             */
+            attribution: string;
+            /**
+             * Data As Of
+             * @description Date the payment practices export was last refreshed.
+             */
+            data_as_of?: string | null;
+            /** @description Most recent published payment practices report (by reporting period end). */
+            latest: components["schemas"]["PaymentPracticeReport"];
+            /**
+             * Object
+             * @description Discriminator. Always `payment_practices`.
+             * @default payment_practices
+             * @constant
+             */
+            object: "payment_practices";
+            /**
+             * Report Count
+             * @description Number of published reporting periods included in `reports`.
+             */
+            report_count: number;
+            /**
+             * Reports
+             * @description All published payment practices reports for this company, newest reporting period first.
+             */
+            reports?: components["schemas"]["PaymentPracticeReport"][];
+            /**
+             * Source Url
+             * @description Link to the company's published reports listing on GOV.UK.
+             * @example https://check-payment-practices.service.gov.uk/company/01070807/reports
+             */
+            source_url: string;
         };
         /**
          * Person
@@ -4895,6 +5213,47 @@ export interface components {
              * @example https://api.firmendata.com/problems/validation-error
              */
             type: string;
+        };
+        /** ProcurementNotice */
+        ProcurementNotice: {
+            /**
+             * Contract Type
+             * @description Type of contract described in the notice.
+             */
+            contract_type: string | null;
+            /**
+             * Date
+             * @description Publication date of the notice.
+             */
+            date: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `procurement_notice`.
+             * @default procurement_notice
+             * @constant
+             */
+            object: "procurement_notice";
+            /**
+             * Publication Number
+             * @description Publication number of the TED notice.
+             */
+            publication_number: string;
+            /**
+             * Role
+             * @description The company's role in the notice.
+             * @enum {string}
+             */
+            role: "buyer" | "winner";
+            /**
+             * Title
+             * @description Title of the notice.
+             */
+            title: string | null;
+            /**
+             * Url
+             * @description Link to the notice on TED.
+             */
+            url: string;
         };
         /**
          * PurposeEntry
@@ -6348,6 +6707,8 @@ export interface components {
              * @description Number of general partners (limited partnerships only).
              */
             general_partners?: number | null;
+            /** @description Home jurisdiction of a company incorporated outside the UK (an overseas entity, or the UK establishment of an overseas company), read from `country_of_origin`. `null` for a company incorporated in the UK. */
+            jurisdiction?: components["schemas"]["UkJurisdiction"] | null;
             /**
              * Limited Partners
              * @description Number of limited partners (limited partnerships only).
@@ -6366,6 +6727,51 @@ export interface components {
              * @example ENGLAND
              */
             registered_office_country?: string | null;
+        };
+        /**
+         * UkJurisdiction
+         * @description The home jurisdiction of a UK company incorporated outside the UK: an
+         *     overseas entity, or the UK establishment of an overseas company.
+         */
+        UkJurisdiction: {
+            /**
+             * Code
+             * @description ISO 3166-1 alpha-2 code of the home jurisdiction, the value the search filter `jurisdiction` takes. `null` when the stated origin names no single current country (for example the Channel Islands as a whole).
+             * @example JE
+             */
+            code?: string | null;
+            /**
+             * Name
+             * @description Display name of the home jurisdiction. A US state is named with its country.
+             * @example Jersey
+             * @example Delaware, United States
+             */
+            name: string;
+        };
+        /** VatCheck */
+        VatCheck: {
+            /**
+             * Checked At
+             * @description Date of the VIES check.
+             */
+            checked_at: string | null;
+            /**
+             * Name And Address Confirmed
+             * @description Whether VIES confirmed this company's name and address.
+             */
+            name_and_address_confirmed: boolean;
+            /**
+             * Object
+             * @description Discriminator. Always `vat_check`.
+             * @default vat_check
+             * @constant
+             */
+            object: "vat_check";
+            /**
+             * Valid
+             * @description Whether VIES reported the number as valid, if known.
+             */
+            valid: boolean | null;
         };
         /**
          * WebhookTestAttempt
@@ -6899,6 +7305,12 @@ export interface operations {
                 founder_led?: boolean | null;
                 /** @description Restrict to founder-led companies whose oldest serving founder has reached 65 (`true`), or has not (`false`). Companies that are not founder-led, and founders with no birth date on record, are excluded from both values. */
                 succession_risk?: boolean | null;
+                /**
+                 * @description Home jurisdiction of overseas entities and UK establishments of overseas companies registered at Companies House, as ISO 3166-1 alpha-2 codes: `JE` Jersey, `GG` Guernsey, `IM` Isle of Man, `VG` British Virgin Islands, `KY` Cayman Islands, `US` United States, and so on. Multi-valued.
+                 *
+                 *     Only UK (`GB`) companies incorporated outside the UK carry a home jurisdiction, so any value restricts the result to them. A company whose stated origin names no single current country (the Channel Islands as a whole, the Soviet Union) matches no value. Country names are accepted as well as codes.
+                 */
+                jurisdiction?: components["schemas"]["Jurisdiction"][] | null;
             };
             header?: never;
             path?: never;
