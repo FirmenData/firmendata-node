@@ -466,12 +466,15 @@ export class FirmenData {
    * `years` keeps just the N most recent fiscal years in every per-year array.
    * `scope` selects entity and/or group statements in `history.by_scope` (default: both).
    * `year` selects one fiscal year (1900–2100); the server rejects combining it with `years` (422).
+   * `fetchRealtime: true` checks for new annual accounts first (German filings via the register,
+   * UK Companies House accounts) — a live, billed call costing more credits; a company already
+   * checked today (UTC) is answered from that check. Other companies ignore the flag.
    * A German id without its register-number suffix or branch-court part is accepted when it
    * identifies exactly one company; otherwise an `AmbiguousCompanyIdError` lists the candidates.
    */
   getFinancials(
     euId: string,
-    options: {
+    options: LiveCallOptions & {
       /** `false` for the lean response. Omit for the full line items (the default). */
       details?: boolean;
       /**
@@ -490,7 +493,9 @@ export class FirmenData {
         years: options.years,
         scope: options.scope,
         year: options.year,
+        fetch_realtime: options.fetchRealtime === true ? true : undefined,
       },
+      timeoutMs: options.timeoutMs,
     });
   }
 

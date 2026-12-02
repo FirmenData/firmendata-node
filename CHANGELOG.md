@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.5.0
+
+Regenerated from the updated API contract. Additive, non-breaking.
+
+**Financials**
+
+- `getFinancials()` accepts `fetchRealtime: true` to check for new annual
+  accounts before answering: German filings via the register, UK accounts
+  from Companies House. It is a live call (at least `REALTIME_TIMEOUT_MS`,
+  never retried once it may have reached the server) and costs more
+  credits; other countries ignore the flag. The option is sent only when `true`, and `timeoutMs` overrides
+  the call's timeout.
+- Live fetches use one register check per company per day: a company already
+  checked today (UTC) is answered from that check, at the realtime price,
+  without asking the register again.
+- If a live German fetch exceeds its time limit, the response carries stored
+  data with `platform_unavailable` while the fetch completes in the
+  background; a retry shortly after usually returns `success`.
+- Financials include `coverage`, set when a register publishes no accounts
+  figures (Irish and Spanish companies); such a response is not charged.
+
+**UK (GB) companies**
+
+- UK companies from Companies House: `company_number` on company profiles,
+  search hits, autocomplete hits and feed companies; UK legal forms and
+  insolvency categories; officers' `birth_year`, `birth_month` and readable
+  `display_name`; UBO `share_band` and `control_types`.
+- Company profiles include `uk_filing_status`, `disqualified_officers`,
+  `payment_practices`, `charity` (registered charities in England and Wales)
+  and `attribution`, the data attribution to display with the company.
+- UK charity legal forms (charitable trust, unincorporated association,
+  educational endowment, statutory corporation, other charity form).
+- Search accepts `jurisdiction` (ISO 3166-1 alpha-2 codes or country names)
+  to find UK companies incorporated outside the UK, such as overseas
+  entities.
+
+**Ireland and Spain**
+
+- Types for the upcoming Irish (`IE`, `IE-CRO`) and Spanish (`ES`, `ES-RM`)
+  coverage, with their legal forms; these countries are not yet available
+  through the API.
+- Company profiles include `ie_filing_status`, `es_register` and
+  `data_coverage`, which lists the data areas a register does not publish.
+
+**Coverage and fields**
+
+- Company profiles include `vat_check` (the latest EU VIES check of the VAT
+  number), `vat_verified`, `vat_verified_at` and `vat_verification_source`,
+  `authorised_signatories` (Prokura and other authorised signatories),
+  `auditors` (Swiss statutory auditors), `procurement_notices` (EU public
+  procurement notices naming the company as buyer or winner) and
+  `founded_at`.
+- History board changes carry a departure `reason` (`dissolution` when the
+  member held office until the company was dissolved).
+- Search accepts `company_name_match` (`words`, the default, or `prefix`)
+  together with `company_name`.
+- Persons include `title_after` (post-nominal degrees); previous
+  registrations include the former `name` and `original_founded_at`.
+- The contract includes `GET /v1/account/credits` (free); the client has no
+  method for it yet, and its response type is available through `paths`.
+
 ## 1.4.0
 
 Regenerated from the updated API contract. Additive, non-breaking.

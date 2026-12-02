@@ -223,6 +223,34 @@ describe('financials detail level', () => {
     });
   });
 
+  it('sends fetch_realtime only when true, as a live call', async () => {
+    const delays: number[] = [];
+    const real = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+      delays.push(ms ?? 0);
+      return real(fn, ms);
+    }) as typeof setTimeout);
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, {}));
+    await client.getFinancials('DE1', { fetchRealtime: true, details: false });
+    await client.getFinancials('DE1', { fetchRealtime: false });
+    await client.getFinancials('DE1', { fetchRealtime: true, timeoutMs: 5_000 });
+    expect(Object.fromEntries(urlOf(fetchSpy, 0).searchParams)).toEqual({
+      details: 'false',
+      fetch_realtime: 'true',
+    });
+    expect(urlOf(fetchSpy, 1).search).toBe('');
+    expect(delays).toEqual([150_000, 30_000, 5_000]);
+  });
+
+  it('does not retry a timed-out realtime financials call', async () => {
+    const { client, fetchSpy } = clientWith(hangUntilAborted, { maxRetries: 2 });
+    const error = await client
+      .getFinancials('DE1', { fetchRealtime: true, timeoutMs: 10 })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(APITimeoutError);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('maps the deprecated includeLineItems onto details, never include', async () => {
     const { client, fetchSpy } = clientWith(() => jsonResponse(200, {}));
     await client.getFinancials('DE1', { includeLineItems: true });

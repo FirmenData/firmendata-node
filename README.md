@@ -185,6 +185,18 @@ from the server.
 const selected = await fd.getFinancials(euId, { scope: ['entity', 'group'], year: 2024 });
 ```
 
+Pass `fetchRealtime: true` to check for new filings first — German accounts
+via the register, UK accounts from Companies House — so figures filed since
+our last check are in the response. It is a live call (see
+[Realtime calls](#realtime-calls)) and costs more credits. A company already
+checked today (UTC) is answered from that check without asking the register
+again.
+
+```ts
+const fresh = await fd.getFinancials(euId, { fetchRealtime: true, details: false });
+console.log(fresh.freshness?.realtime_fetching_status);
+```
+
 `includeLineItems` from earlier versions still works but is deprecated: it is
 sent as `details`.
 
@@ -285,7 +297,8 @@ console.log(ubo.coverage.status, ubo.beneficial_owners);
 ## Realtime calls
 
 Calls with `fetchRealtime: true` (`autocomplete`, `getCompany`,
-`getShareholders`, `getUbo`, `getHistory`, `downloadDocument`), searches with
+`getFinancials`, `getShareholders`, `getUbo`, `getHistory`,
+`downloadDocument`), searches with
 `fetch_realtime: true`, `listDocuments` and every `downloadDocument` reach the
 registers live. Realtime calls cost more credits (see
 [pricing](https://firmendata.com/en/plans)) and can take up to about two
