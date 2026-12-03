@@ -329,6 +329,13 @@ export interface paths {
          *     back without figures, with `coverage` explaining why, and the call is not
          *     charged.
          *
+         *     ### Polish companies
+         *
+         *     No figures are returned for a Polish (PL) company: it comes back without
+         *     figures, with `coverage` explaining why, and the call is not charged. The
+         *     filed documents the register mentions, with their periods and filing dates,
+         *     are in `pl_register.filings` on `GET /v1/companies/{eu_id}`.
+         *
          *     ### Companies covered by a parent's group accounts
          *
          *     German subsidiaries may stop publishing their own annual accounts once a
@@ -1373,7 +1380,7 @@ export interface components {
              * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
             /**
              * Display Name
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
@@ -2172,7 +2179,7 @@ export interface components {
             charity?: components["schemas"]["CharityBlock"] | null;
             /**
              * Company Number
-             * @description UK Companies House company number (8 characters, leading zeros kept), the Irish Companies Registration Office (CRO) company number (without leading zeros), or the Spanish register sheet: `RM`, the provincial registry code and the sheet number (`RM M 903232`). Null elsewhere.
+             * @description UK Companies House company number (8 characters, leading zeros kept), the Irish Companies Registration Office (CRO) company number (without leading zeros), the Spanish register sheet: `RM`, the provincial registry code and the sheet number (`RM M 903232`), or the Polish KRS number (10 digits, leading zeros kept: `0000019193`). Null elsewhere.
              */
             company_number?: string | null;
             /** @description Contact and web presence (domain, logo, social profiles). */
@@ -2182,10 +2189,12 @@ export interface components {
              * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register, `IE` for the Irish Companies Registration Office (CRO) register, `ES` for the Spanish Registro Mercantil (as published in the gazette BORME).
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
+            /** @description The company's facts from the Czech public register: IČO, register part, file number and court, registration and deletion dates, objects of business, activity codes and the employee size class. `null` unless the company is a Czech (CZ) company. Source: Ministerstvo spravedlnosti ČR, veřejný rejstřík. */
+            cz_register?: components["schemas"]["CzRegisterBlock"] | null;
             /**
              * Data Coverage
-             * @description The data areas the company's register does not publish, each with the reason. Set for Irish (IE) companies, whose register publishes no directors, shareholders, beneficial owners, accounts figures, document copies or register history as open data, and for Spanish (ES) companies, whose gazette BORME (from 2009 on) carries no accounts figures, shareholders or beneficial owners; `null` for every other country.
+             * @description The data areas the company's register does not publish, each with the reason. Set for Irish (IE) companies, whose register publishes no directors, shareholders, beneficial owners, accounts figures, document copies or register history as open data, and for Spanish (ES) companies, whose gazette BORME (from 2009 on) carries no accounts figures, shareholders or beneficial owners, and for Polish (PL) companies, for which no shareholders, beneficial owners, accounts figures, document copies or register history are returned; `null` for every other country.
              */
             data_coverage?: components["schemas"]["DataCoverageNote"][] | null;
             /**
@@ -2266,17 +2275,18 @@ export interface components {
             legal_name?: string | null;
             /**
              * Legal Status
-             * @description Company lifecycle status according to the commercial register and insolvency notices, including Swiss Official Gazette of Commerce (SHAB) bankruptcy and composition notices.
+             * @description Company lifecycle status according to register entries and insolvency notices.
              *
-             *     `deleted` — removed from the German, Austrian or Swiss register; for UK companies, dissolved at Companies House.
+             *     `deleted` — removed from the register.
              *     `insolvent` — insolvency proceedings are open or preliminary measures are in force.
              *     `in_liquidation` — the company is dissolved (Auflösung, whether by shareholder resolution or as a consequence of insolvency) and a Liquidator is in office.
              *     `dissolved` — dissolved with no Liquidator in office, or an insolvency proceeding that has been lifted (Aufhebung des Verfahrens).
+             *     `inactive` — the register shows the company as closed or dormant without a deletion. The company can be reopened.
              *     `active` — default for everything else.
              * @default active
              * @enum {string}
              */
-            legal_status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "deleted";
+            legal_status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "inactive" | "deleted";
             /** @description LEI-based ownership graph — parent and direct children when the company has an LEI. `null` when the company has no LEI and no LEI-graph relations are available. */
             lei_graph?: components["schemas"]["LeiGraphBlock"] | null;
             /**
@@ -2293,6 +2303,8 @@ export interface components {
             object: "company";
             /** @description Semi-annual UK payment practices and performance reports since 2017: average days to pay, shares paid within 30, 31–60 and over 60 days, share not paid within agreed terms, standard payment terms, e-invoicing and supply-chain finance indicators, attributed strictly to the filing entity. `null` unless the company is a UK (GB) company with published reports on record. Source: GOV.UK / Department for Business and Trade; contains public sector information licensed under the Open Government Licence v3.0. */
             payment_practices?: components["schemas"]["PaymentPracticesBlock"] | null;
+            /** @description The company's facts from the Polish National Court Register (KRS): KRS number and register, REGON and NIP, the representation rule, PKD activity codes, the previous register, website and the filed documents it mentions. `null` unless the company is a Polish (PL) company. Source: Ministry of Justice, Krajowy Rejestr Sądowy (KRS). */
+            pl_register?: components["schemas"]["PlRegisterBlock"] | null;
             /** @description The register entry this company's entry continues, when the register records one (seat move, court transfer, change of legal form or continuing merger). `null` when none is recorded. */
             previous_registration?: components["schemas"]["PreviousRegistration"] | null;
             /**
@@ -2517,7 +2529,7 @@ export interface components {
              * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register, `IE` for the Irish Companies Registration Office (CRO) register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
             /** @description Whether register document downloads apply to this company. */
             coverage: components["schemas"]["DocumentsCoverage"];
             /**
@@ -2710,7 +2722,7 @@ export interface components {
             legal_forms?: components["schemas"]["LegalFormEntry"][];
             /**
              * Legal Status
-             * @description Current legal status derived from the timeline (`active`, `dissolved`, `in_liquidation`, `insolvent`). `null` when the German register history is not available. Swiss companies still receive their legal status from the Swiss Official Gazette of Commerce (SHAB) bankruptcy and Nachlass notices, and UK companies theirs from Companies House.
+             * @description Current legal status derived from register entries and insolvency notices (`active`, `dissolved`, `in_liquidation`, `insolvent`, `inactive`). An `inactive` company is registered as closed or dormant and can be reopened. `null` when the status is unavailable.
              * @example active
              */
             legal_status?: string | null;
@@ -2937,7 +2949,7 @@ export interface components {
          * Country
          * @enum {string}
          */
-        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
+        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
         /**
          * CreditBalance
          * @description Credits left on the account that owns the bearer token.
@@ -2986,6 +2998,142 @@ export interface components {
              * @example 340
              */
             spent_last_7_days: number;
+        };
+        /**
+         * CzEmployees
+         * @description The employee size class of a Czech company, as the Czech Statistical Office records it.
+         */
+        CzEmployees: {
+            /**
+             * Category
+             * @description The statistical size-class code.
+             * @example 210
+             */
+            category?: string | null;
+            /**
+             * Max
+             * @description Upper bound of the size class; `null` for the open top class.
+             * @example 19
+             */
+            max?: number | null;
+            /**
+             * Min
+             * @description Lower bound of the size class (employees).
+             * @example 10
+             */
+            min: number;
+            /**
+             * Object
+             * @description Discriminator. Always `cz_employees`.
+             * @default cz_employees
+             * @constant
+             */
+            object: "cz_employees";
+        };
+        /**
+         * CzNaceCode
+         * @description One CZ-NACE activity code of a Czech company.
+         */
+        CzNaceCode: {
+            /**
+             * Code
+             * @description The CZ-NACE code as written: a class (`68.20`), a Czech subclass (`47.91.1`) or a coarser level (`62.0`, `62`).
+             * @example 68.20
+             */
+            code: string;
+            /**
+             * Edition
+             * @description The classification edition: `nace_rev2` (CZ-NACE Rev. 2) or `nace_2025` (CZ-NACE 2025).
+             * @enum {string}
+             */
+            edition: "nace_rev2" | "nace_2025";
+            /**
+             * Object
+             * @description Discriminator. Always `cz_nace_code`.
+             * @default cz_nace_code
+             * @constant
+             */
+            object: "cz_nace_code";
+        };
+        /**
+         * CzRegisterBlock
+         * @description The company's facts from the Czech public register (veřejný rejstřík).
+         *
+         *     Present for Czech (CZ) companies. Natural persons are not included.
+         *     Activity codes and the size class come from the Czech Statistical
+         *     Office. Source: Ministerstvo spravedlnosti ČR, veřejný rejstřík. Not an
+         *     official extract.
+         */
+        CzRegisterBlock: {
+            /**
+             * Court
+             * @description The registering court.
+             * @example Městský soud v Praze
+             */
+            court?: string | null;
+            /**
+             * Data As Of
+             * @description Date of the register data these facts were read from.
+             */
+            data_as_of?: string | null;
+            /**
+             * Deleted On
+             * @description Date the entity was deleted from the register.
+             */
+            deleted_on?: string | null;
+            /** @description The employee size class; `null` when unknown. */
+            employees?: components["schemas"]["CzEmployees"] | null;
+            /**
+             * File Mark
+             * @description The file number (spisová značka) without the court.
+             * @example C 123456
+             */
+            file_mark?: string | null;
+            /**
+             * Founded On
+             * @description Date the entity came into being, only when it predates the register entry.
+             */
+            founded_on?: string | null;
+            /**
+             * Ico
+             * @description The eight-digit identification number IČO.
+             * @example 27082440
+             */
+            ico?: string | null;
+            /**
+             * Nace Codes
+             * @description The main activity codes.
+             */
+            nace_codes?: components["schemas"]["CzNaceCode"][];
+            /**
+             * Object
+             * @description Discriminator. Always `cz_register`.
+             * @default cz_register
+             * @constant
+             */
+            object: "cz_register";
+            /**
+             * Purposes
+             * @description The current objects of business, activity or purpose as the register states them (Czech).
+             */
+            purposes?: string[];
+            /**
+             * Register
+             * @description The part of the public register the entity is entered in: `obchodni` (commercial register), `spolkovy` (associations), `nadacni` (foundations), `ustavu` (institutes), `svj` (housing-owner associations), `ops` (public-benefit companies) or `sverenske_fondy` (trust funds).
+             * @example obchodni
+             */
+            register?: ("obchodni" | "spolkovy" | "nadacni" | "ustavu" | "svj" | "ops" | "sverenske_fondy") | null;
+            /**
+             * Register Name
+             * @description The Czech name of that register part.
+             * @example Obchodní rejstřík
+             */
+            register_name?: string | null;
+            /**
+             * Registered On
+             * @description Date of the entity's first register entry.
+             */
+            registered_on?: string | null;
         };
         /**
          * DataCoverageNote
@@ -3234,15 +3382,15 @@ export interface components {
             register_status?: string | null;
             /**
              * Register Status Date
-             * @description Date of the act that set the current status.
+             * @description Date of the act that set the current status, or the first publication for the new sheet after a move.
              */
             register_status_date?: string | null;
             /**
              * Status Kind
-             * @description The company's register status from its BORME acts: `active`; `in_liquidation` (dissolved, being wound up); `dissolved`; `extinct` (struck off); `absorbed` (taken over in a merger); `closed_dormant` and `closed_nif_revoked` (register sheet provisionally closed after removal from the tax index or revocation of the tax number; not struck off); `closed_insolvency` (sheet closed after insolvency); `insolvent` (insolvency proceedings).
+             * @description The company's register status from its BORME acts: `active`; `in_liquidation` (dissolved, being wound up); `dissolved`; `extinct` (struck off); `absorbed` (taken over in a merger); `moved` (seat moved to another province); `closed_dormant` and `closed_nif_revoked` (register sheet provisionally closed after removal from the tax index or revocation of the tax number; not struck off); `closed_insolvency` (sheet closed after insolvency); `insolvent` (insolvency proceedings).
              * @example active
              */
-            status_kind?: ("active" | "in_liquidation" | "dissolved" | "extinct" | "absorbed" | "closed_dormant" | "closed_nif_revoked" | "closed_insolvency" | "insolvent") | null;
+            status_kind?: ("active" | "in_liquidation" | "dissolved" | "extinct" | "absorbed" | "moved" | "closed_dormant" | "closed_nif_revoked" | "closed_insolvency" | "insolvent") | null;
             /**
              * Unipersonal
              * @description `true` when BORME declared the company a sole-shareholder company (sociedad unipersonal), `false` when it declared the loss of that status, `null` when no act says.
@@ -3288,7 +3436,7 @@ export interface components {
              * Country
              * @enum {string}
              */
-            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
+            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
             /** Eu Id */
             eu_id?: string | null;
             /** Legal Form */
@@ -4306,7 +4454,7 @@ export interface components {
          *     liquidation counts as deleted, matching the company detail page).
          * @enum {string}
          */
-        LegalStatus: "active" | "in_liquidation" | "insolvent" | "dissolved" | "deleted";
+        LegalStatus: "active" | "in_liquidation" | "insolvent" | "dissolved" | "inactive" | "deleted";
         /**
          * LegalStatusEvent
          * @description One insolvency / Auflösung / Liquidation event.
@@ -5090,6 +5238,205 @@ export interface components {
             object: "phone";
         };
         /**
+         * PlBranch
+         * @description A current branch (oddział, jednostka terenowa) of a Polish company inside Poland.
+         */
+        PlBranch: {
+            /**
+             * Locality
+             * @description The locality of the branch's seat.
+             * @example Krosno
+             */
+            locality?: string | null;
+            /**
+             * Name
+             * @description The branch's name, cased for display. `null` when the name would name a person.
+             * @example Podkarpacki Bank Spółdzielczy Oddział w Krośnie
+             */
+            name?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `pl_branch`.
+             * @default pl_branch
+             * @constant
+             */
+            object: "pl_branch";
+            /**
+             * Voivodeship
+             * @description The voivodeship of the branch's seat.
+             * @example Podkarpackie
+             */
+            voivodeship?: string | null;
+        };
+        /**
+         * PlFiling
+         * @description A filed document the Polish register mentions (annual statement, report, …), dates only.
+         */
+        PlFiling: {
+            /**
+             * Filed On
+             * @description The day the document was filed. Stated by the register for annual statements only.
+             */
+            filed_on?: string | null;
+            /**
+             * Kind
+             * @description The document: `annual_statement` (financial statements), `approval_resolution` (resolution approving them), `auditor_report`, `activity_report` (management report), `no_obligation` (notice that no audit or report is due), `public_payments_report` (report on payments to public authorities), their `group_*` counterparts for group accounts, or `other`.
+             * @example annual_statement
+             * @enum {string}
+             */
+            kind: "annual_statement" | "approval_resolution" | "auditor_report" | "activity_report" | "no_obligation" | "public_payments_report" | "group_annual_statement" | "group_approval_resolution" | "group_auditor_report" | "group_activity_report" | "other";
+            /**
+             * Object
+             * @description Discriminator. Always `pl_filing`.
+             * @default pl_filing
+             * @constant
+             */
+            object: "pl_filing";
+            /**
+             * Period From
+             * @description Start of the period the document covers.
+             */
+            period_from?: string | null;
+            /**
+             * Period To
+             * @description End of the period the document covers.
+             */
+            period_to?: string | null;
+        };
+        /**
+         * PlPkdCode
+         * @description One PKD activity code (Polska Klasyfikacja Działalności) of a Polish company.
+         */
+        PlPkdCode: {
+            /**
+             * Code
+             * @description The PKD code as the register states it: usually a subclass (`62.01.Z`); entries before 2008 may state a class, group or division (`74.84.B`, `51`). For a company whose full code list is not on record yet, only the main code's NACE class (`62.01`).
+             * @example 62.01.Z
+             */
+            code: string;
+            /**
+             * Description
+             * @description The register's description of the code (Polish, upper case as printed). `null` when the register states none or the text is not plain activity wording.
+             * @example DZIAŁALNOŚĆ ZWIĄZANA Z OPROGRAMOWANIEM
+             */
+            description?: string | null;
+            /**
+             * Is Main
+             * @description `true` for the main activity (przeważająca działalność).
+             */
+            is_main: boolean;
+            /**
+             * Object
+             * @description Discriminator. Always `pl_pkd_code`.
+             * @default pl_pkd_code
+             * @constant
+             */
+            object: "pl_pkd_code";
+            /**
+             * Version
+             * @description The PKD edition the code is read in: `pkd2004` (PKD 2004, NACE Rev. 1.1), `pkd2007` (PKD 2007, NACE Rev. 2) or `pkd2025` (PKD 2025, NACE Rev. 2.1); `null` for a code entered during the 2008–2009 changeover whose edition the register does not settle.
+             * @example pkd2007
+             */
+            version?: ("pkd2004" | "pkd2007" | "pkd2025") | null;
+        };
+        /**
+         * PlRegisterBlock
+         * @description The company's facts from the Polish National Court Register (KRS).
+         *
+         *     Present for Polish (PL) companies. Natural persons are not included; a
+         *     free text that names a person is left out (`null`). Figures and copies of
+         *     filed documents are not included: `filings` lists what was filed and when.
+         *     Source: Ministry of Justice, Krajowy Rejestr Sądowy (KRS). Not an official
+         *     extract.
+         */
+        PlRegisterBlock: {
+            /**
+             * Branches
+             * @description The current branches inside Poland, by locality.
+             */
+            branches?: components["schemas"]["PlBranch"][];
+            /**
+             * Data As Of
+             * @description Date of the entity's latest KRS entry.
+             */
+            data_as_of?: string | null;
+            /**
+             * Filings
+             * @description Filed documents the register mentions, newest period first (at most 100); corrected ones left out.
+             */
+            filings?: components["schemas"]["PlFiling"][];
+            /**
+             * Krs Number
+             * @description The ten-digit KRS number.
+             * @example 0000019193
+             */
+            krs_number?: string | null;
+            /**
+             * Nip
+             * @description The tax identification number NIP (10 digits).
+             * @example 5260250995
+             */
+            nip?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `pl_register`.
+             * @default pl_register
+             * @constant
+             */
+            object: "pl_register";
+            /**
+             * Pkd Codes
+             * @description The current PKD activity codes, main activity first, then by code.
+             */
+            pkd_codes?: components["schemas"]["PlPkdCode"][];
+            /**
+             * Previous Register
+             * @description The register the entity was entered in before the KRS (before 2001).
+             * @example REJESTR HANDLOWY
+             */
+            previous_register?: string | null;
+            /**
+             * Previous Register No
+             * @description The entity's number in `previous_register`.
+             * @example RHB 1234
+             */
+            previous_register_no?: string | null;
+            /**
+             * Register
+             * @description The KRS register the entity is entered in: `P` (register of entrepreneurs) or `S` (register of associations, foundations and other organisations).
+             * @example P
+             */
+            register?: ("P" | "S") | null;
+            /**
+             * Registered On
+             * @description Date of the entity's first KRS entry.
+             */
+            registered_on?: string | null;
+            /**
+             * Regon
+             * @description The statistical number REGON (9 or 14 digits).
+             * @example 012345678
+             */
+            regon?: string | null;
+            /**
+             * Representation
+             * @description How the company is represented (sposób reprezentacji), as the register states it; with several bodies, one line each, prefixed with the body. `null` when the register states none or the text names a person.
+             */
+            representation?: string | null;
+            /**
+             * Representation Organ
+             * @description The body the representation rule belongs to (nazwa organu, e.g. `ZARZĄD`) when the rules belong to one body; `null` with several bodies (`representation` then prefixes each line with its body) or when the register states none.
+             * @example ZARZĄD
+             */
+            representation_organ?: string | null;
+            /**
+             * Website
+             * @description The website the register lists.
+             * @example www.example.pl
+             */
+            website?: string | null;
+        };
+        /**
          * PotentialBeneficialOwner
          * @description An unresolved organisation whose effective share at the root crosses
          *     the §3 GwG 25 % threshold, or a controlling UK organisation.
@@ -5300,17 +5647,43 @@ export interface components {
          * Rechtsform
          * @enum {string}
          */
-        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)";
+        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)" | "Spółka z ograniczoną odpowiedzialnością" | "Spółka akcyjna" | "Prosta spółka akcyjna" | "Spółka komandytowa" | "Spółka komandytowo-akcyjna" | "Spółka jawna" | "Spółka partnerska" | "Spółka europejska" | "Spółdzielnia" | "Przedsiębiorstwo państwowe" | "Oddział przedsiębiorcy zagranicznego" | "Oddział zagr. zakładu ubezpieczeń" | "Oddział zagr. zakładu reasekuracji" | "Towarzystwo ubezpieczeń wzajemnych" | "Towarzystwo reasekuracji wzajemnej" | "Instytut badawczy" | "Europejskie zgrupowanie (EZIG)" | "Fundacja" | "Stowarzyszenie" | "Związek stowarzyszeń" | "Związek zawodowy" | "Organizacja pracodawców" | "Izba gospodarcza" | "Cech lub izba rzemieślnicza" | "Samorząd gospodarczy" | "Samorząd zawodowy" | "Stowarzyszenie kultury fizycznej" | "Klub sportowy" | "Związek sportowy" | "Samodzielny publiczny ZOZ" | "Kółko rolnicze" | "Organizacja rolników" | "Inna forma (PL)" | "Společnost s ručením omezeným" | "Akciová společnost" | "Veřejná obchodní společnost" | "Komanditní společnost" | "Evropská společnost" | "Družstvo" | "Evropská družstevní společnost" | "Evropské hospodářské zájmové sdružení" | "Odštěpný závod zahr. právnické osoby" | "Odštěpný závod" | "Státní podnik" | "Národní podnik" | "Společný podnik" | "Příspěvková organizace" | "Zdravotní pojišťovna" | "Komoditní burza" | "Garanční fond obchodníků s CP" | "Státní fond ze zákona" | "Správa železnic, státní organizace" | "Česká tisková kancelář" | "Právnická osoba zřízená zvl. zákonem" | "Obec" | "Samostatná drobná provozovna" | "Podnik sdružení" | "Podnik politické strany" | "Spolek" | "Pobočný spolek" | "Zahraniční pobočný spolek" | "Občanské sdružení" | "Společenství vlastníků jednotek" | "Nadace" | "Nadační fond" | "Organizační složka zahr. nadace" | "Org. složka zahr. nadačního fondu" | "Ústav" | "Obecně prospěšná společnost" | "Svěřenský fond" | "Zahraniční svěřenský fond" | "Odborová organizace" | "Mezinárodní odborová organizace" | "Pobočná odborová organizace" | "Organizace zaměstnavatelů" | "Komora (hospodářská, agrární)" | "Zájmové sdružení právnických osob" | "Zájmové sdružení PO (zapsané v OR)" | "Zájmové sdružení" | "Mezinárodní nevládní organizace" | "Org. jednotka mez. nevládní organizace" | "Zvláštní org. pro zastoupení zájmů ČR" | "Jiná forma (CZ)";
         /**
          * RegisterCourt
          * @enum {string}
          */
         RegisterCourt: "Aachen" | "Ahaus" | "Amberg" | "Ansbach" | "Arnsberg" | "Aschaffenburg" | "Augsburg" | "Aurich" | "Bad Hersfeld" | "Bad Homburg v.d.H." | "Bad Kreuznach" | "Bad Oeynhausen" | "Bamberg" | "Bayreuth" | "Berlin (Charlottenburg)" | "Bielefeld" | "Bocholt" | "Bochum" | "Bonn" | "Borken" | "Braunschweig" | "Bremen" | "Bremerhaven" | "Chemnitz" | "Coburg" | "Coesfeld" | "Cottbus" | "Darmstadt" | "Deggendorf" | "Dortmund" | "Dresden" | "Duisburg" | "Dülmen" | "Düren" | "Düsseldorf" | "Eschwege" | "Essen" | "Flensburg" | "Frankfurt am Main" | "Frankfurt/Oder" | "Freiburg" | "Friedberg" | "Fritzlar" | "Fulda" | "Fürth" | "Gelsenkirchen" | "Gießen" | "Gronau" | "Göttingen" | "Gütersloh" | "Hagen" | "Hamburg" | "Hamm" | "Hanau" | "Handelsgericht Wien" | "Hannover" | "Hildesheim" | "Hof" | "Homburg" | "Ingolstadt" | "Iserlohn" | "Jena" | "Kaiserslautern" | "Kassel" | "Kempten (Allgäu)" | "Kerpen" | "Kiel" | "Kleve" | "Koblenz" | "Korbach" | "Krefeld" | "Köln" | "Königstein" | "Landau" | "Landesgericht Eisenstadt" | "Landesgericht Feldkirch" | "Landesgericht Innsbruck" | "Landesgericht Klagenfurt" | "Landesgericht Korneuburg" | "Landesgericht Krems an der Donau" | "Landesgericht Leoben" | "Landesgericht Linz" | "Landesgericht Ried im Innkreis" | "Landesgericht Salzburg" | "Landesgericht St. Pölten" | "Landesgericht Steyr" | "Landesgericht Wels" | "Landesgericht Wiener Neustadt" | "Landesgericht für Zivilrechtssachen Graz" | "Landshut" | "Langenfeld" | "Lebach" | "Leipzig" | "Lemgo" | "Limburg" | "Ludwigshafen a.Rhein (Ludwigshafen)" | "Lübeck" | "Lüdinghausen" | "Lüneburg" | "Mainz" | "Mannheim" | "Marburg" | "Memmingen" | "Merzig" | "Montabaur" | "Mönchengladbach" | "München" | "Münster" | "Neubrandenburg" | "Neunkirchen" | "Neuruppin" | "Neuss" | "Nürnberg" | "Offenbach am Main" | "Oldenburg (Oldenburg)" | "Osnabrück" | "Ottweiler" | "Paderborn" | "Passau" | "Pinneberg" | "Potsdam" | "Recklinghausen" | "Regensburg" | "Rostock" | "Saarbrücken" | "Saarlouis" | "Schleiden" | "Schweinfurt" | "Schwerin" | "Siegburg" | "Siegen" | "St. Ingbert (St Ingbert)" | "St. Wendel (St Wendel)" | "Stadthagen" | "Steinfurt" | "Stendal" | "Stralsund" | "Straubing" | "Stuttgart" | "Tostedt" | "Traunstein" | "Ulm" | "Völklingen" | "Walsrode" | "Weiden i. d. OPf." | "Wetzlar" | "Wiesbaden" | "Wittlich" | "Wuppertal" | "Würzburg" | "Zweibrücken";
+        /** RegisterIndustry */
+        RegisterIndustry: {
+            /**
+             * Classification
+             * @description Classification version of `code`.
+             * @default NACE Rev. 2
+             */
+            classification: string;
+            /**
+             * Code
+             * @description NACE Rev. 2 class, always NN.NN with trailing zeros.
+             * @example 64.20
+             */
+            code: string;
+            /**
+             * Source
+             * @description `declared` by the company, or `derived` from an older code.
+             * @enum {string}
+             */
+            source: "declared" | "derived";
+            /**
+             * Title
+             * @description Official English NACE Rev. 2 title.
+             */
+            title: string;
+        };
         /**
          * RegisterType
          * @enum {string}
          */
-        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM";
+        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM" | "PL-KRS" | "CZ-VR";
         /**
          * RelatedCompany
          * @description Reference to a related company (parent or subsidiary).
@@ -5413,7 +5786,7 @@ export interface components {
              * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
             /**
              * Cpv Award Codes
              * @description CPV (Common Procurement Vocabulary) codes from public-procurement awards.
@@ -5462,11 +5835,11 @@ export interface components {
             legal_name: string;
             /**
              * Legal Status
-             * @description Company lifecycle status according to the commercial register and insolvency notices, including Swiss Official Gazette of Commerce (SHAB) bankruptcy and composition notices. Same vocabulary as `CompanyDetail.legal_status` and the `legal_status` search filter.
+             * @description Company lifecycle status according to register entries and insolvency notices. `inactive` means the register shows the company as closed or dormant without a deletion. The company can be reopened. Same vocabulary as `CompanyDetail.legal_status` and the `legal_status` search filter.
              * @default active
              * @enum {string}
              */
-            legal_status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "deleted";
+            legal_status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "inactive" | "deleted";
             /**
              * Object
              * @description Discriminator. Always `search_hit`.
@@ -6918,6 +7291,8 @@ export interface components {
              * @description Other classification versions in NACE Rev. 2.1, WZ 2008, NACE Rev. 2, ISIC Rev. 4 order. Conversions start from the originally recorded code when available, otherwise the canonical WZ 2025 code.
              */
             other_classifications?: components["schemas"]["ClassificationRepresentation"][];
+            /** @description Irish companies only: the register's own NACE Rev. 2 class (declared, or derived from the register's older Rev. 1.1 code). `code` stays the internal WZ 2025 conversion. Null for section-only, ambiguous or missing codes and for other countries. */
+            register_industry?: components["schemas"]["RegisterIndustry"] | null;
             /**
              * Score
              * @description Confidence score for this code, from 0 (none) to 1 (certain), rounded to three decimals. Meaningful for ranking a company's candidate codes against each other; not calibrated as a probability.
@@ -7051,8 +7426,8 @@ export interface operations {
                 q: string;
                 /** @description Maximum number of suggestions to return. Hard upper bound is 25. */
                 limit?: number;
-                /** @description Restrict all suggestions to the company register: DE, CH, AT or GB. Case-insensitive; omitted searches all countries. */
-                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES") | null;
+                /** @description Restrict all suggestions to one country's company register, as an ISO 3166-1 alpha-2 code from the list of allowed values. Case-insensitive; omitted searches all countries. */
+                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ") | null;
                 /** @description When `true`, search the German company registers live for the keyword and include any companies not yet known to firmendata, so newly founded companies appear in the suggestions of this same response. Not run when `country` is set to a country other than DE. Adds upstream latency (typically a few seconds) and a higher credit cost. Refresh failures never fail the request — `freshness.realtime_fetching_status` reports the outcome and the local suggestions are returned regardless. */
                 fetch_realtime?: boolean;
             };
@@ -7250,15 +7625,16 @@ export interface operations {
                 /** @description Maximum average birth year across the company's associated persons. */
                 avg_birth_year_max?: number | null;
                 /**
-                 * @description Company lifecycle status according to the commercial register and insolvency notices, including Swiss Official Gazette of Commerce (SHAB) bankruptcy and composition notices. Multi-valued.
+                 * @description Company lifecycle status according to register entries and insolvency notices. Multi-valued.
                  *
-                 *     - `active` — no insolvency or dissolution on record
+                 *     - `active` — default when no other status applies
                  *     - `insolvent` — proceedings open or preliminary measures in force
                  *     - `in_liquidation` — dissolved, with a Liquidator in office
                  *     - `dissolved` — dissolved with no Liquidator, or a proceeding since lifted
-                 *     - `deleted` — removed from the register; outranks the others
+                 *     - `inactive` — the register shows the company as closed or dormant without a deletion. The company can be reopened.
+                 *     - `deleted` — removed from the register and takes precedence over other statuses
                  *
-                 *     The five are disjoint and exhaustive, so selecting every value is the same as selecting none.
+                 *     The statuses are disjoint and exhaustive, so selecting every value is the same as selecting none.
                  */
                 legal_status?: components["schemas"]["LegalStatus"][] | null;
                 /**
