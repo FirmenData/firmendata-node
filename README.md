@@ -1,9 +1,8 @@
 # firmendata
 
 Official TypeScript/JavaScript client for the [firmendata](https://firmendata.com)
-API — German, Swiss and Austrian company data from the Unternehmensregister,
-Handelsregister, the Swiss commercial register and the Austrian Firmenbuch:
-register search, parsed annual financial statements, company profiles,
+API — company data from the public registers of Germany, Austria,
+Switzerland, the UK, Ireland, Spain, Poland and Czechia: register search, parsed annual financial statements, company profiles,
 register documents, and ownership chains for KYC.
 
 [![npm](https://img.shields.io/npm/v/firmendata)](https://www.npmjs.com/package/firmendata)
@@ -43,7 +42,8 @@ every other endpoint. On a `429`, honour `Retry-After`; the client already
 does this for you (see [Retries](#retries)).
 
 Limit suggestions to a country with `fd.autocomplete('siemens', { country: 'DE' })`.
-`country` also accepts `CH` and `AT`; omit it to search across countries.
+`country` also accepts `AT`, `CH`, `GB`, `IE`, `ES`, `PL` and `CZ`; omit it to
+search across countries.
 
 Create a key at [firmendata.com](https://firmendata.com/de/developer/api-keys) —
 the free plan includes 100 credits.
@@ -54,7 +54,7 @@ const fd = new FirmenData({ apiKey: process.env.FIRMENDATA_API_KEY });
 
 ## Search the register
 
-The main entry point for German, Swiss and Austrian companies. Different
+The main entry point for companies in every supported country. Different
 filters combine with AND, repeated values with OR.
 
 ```ts
@@ -101,7 +101,9 @@ status, register court, federal state, city, industry, founding date, size,
 web presence, connected person or EU public-procurement role; see the
 [filter reference](https://api.firmendata.com/v1/docs#tag/Search).
 
-Use `country: 'DE'`, `'CH'` or `'AT'` for a single country and
+Use `country: 'DE'`, `'AT'`, `'CH'`, `'GB'`, `'IE'`, `'ES'`, `'PL'` or `'CZ'`
+for a single country, `register_type` (for example `'IE-CRO'`, `'ES-RM'`,
+`'PL-KRS'` or `'CZ-VR'`) for a single register, and
 `canton: ['ZH', 'BE']` for Swiss cantons. `canton` and `bundesland` combine
 with OR, and `bundesland` also takes the Austrian states (`'Wien'`, `'Tirol'`,
 …). `rechtsform` also accepts Swiss and Austrian forms such as `'AG (CH)'`,
@@ -113,8 +115,11 @@ const swiss = await fd.search({ country: 'CH', canton: ['ZH', 'BE'], sort: 'name
 ```
 
 `sort: 'name'` defaults to ascending. Company profiles, search/list rows and
-autocomplete hits include `country_code` (`'DE'`, `'CH'` or `'AT'`); search
-and autocomplete hits also include `registered_seat`.
+autocomplete hits include `country_code` (`'DE'`, `'AT'`, `'CH'`, `'GB'`,
+`'IE'`, `'ES'`, `'PL'` or `'CZ'`); search and autocomplete hits also include
+`registered_seat`. `rechtsform` takes the Irish, Spanish, Polish and Czech
+legal forms as well, such as `'Spółka z ograniczoną odpowiedzialnością'` or
+`'Společnost s ručením omezeným'`.
 
 `company_size` accepts `['kleinst', 'klein', 'mittelgross']` under § 267 / § 267a
 HGB. Use `company_size: ['kleinst']` for micro companies
