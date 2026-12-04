@@ -395,7 +395,7 @@ export class FirmenData {
   }
 
   /**
-   * Advanced search over the German, Swiss and Austrian commercial registers.
+   * Advanced search over the supported company registers (DE, AT, CH, GB, IE, ES, CZ).
    *
    * Filters combine with AND; array filters combine with OR internally.
    * Paginate by passing `pagination.next_cursor` back as `cursor`, unchanged —
