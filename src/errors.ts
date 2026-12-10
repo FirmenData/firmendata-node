@@ -80,6 +80,11 @@ export class APIError extends FirmenDataError {
   /** Per-parameter validation failures. Only populated on 422. */
   readonly errors: ValidationIssue[];
   readonly headers: Record<string, string>;
+  /**
+   * The server's `Retry-After`, in seconds, on a 429 or 503 that sent one;
+   * `undefined` otherwise. Wait at least this long before trying again.
+   */
+  readonly retryAfter?: number;
 
   constructor(
     message: string,
@@ -87,6 +92,7 @@ export class APIError extends FirmenDataError {
       statusCode: number;
       problem?: Problem;
       headers?: Record<string, string>;
+      retryAfter?: number;
     },
   ) {
     super(message);
@@ -99,6 +105,13 @@ export class APIError extends FirmenDataError {
     this.requestId = p.request_id ?? init.headers?.['x-request-id'];
     this.errors = p.errors ?? [];
     this.headers = init.headers ?? {};
+    this.retryAfter = init.retryAfter;
+  }
+
+  /** `Name: message (request_id=...)`, like the Python SDK's `str(error)`. */
+  override toString(): string {
+    const base = `${this.name}: ${this.message}`;
+    return this.requestId ? `${base} (request_id=${this.requestId})` : base;
   }
 }
 
@@ -132,31 +145,19 @@ export class AmbiguousCompanyIdError extends ConflictError {
 }
 /** Bad parameters — see `.errors`. */
 export class ValidationError extends APIError {}
-/** 5xx. Retried automatically for idempotent requests. */
+/**
+ * 5xx. Retried automatically for idempotent requests (live calls: see the
+ * README). A 503 carries the server's `Retry-After` in `retryAfter`.
+ */
 export class ServerError extends APIError {}
 
 /**
  * Rate limit exceeded. Raised once the retry budget is exhausted, or at once
  * when the server's `Retry-After` is longer than the client is prepared to
  * wait between attempts (20 seconds) — the keyless daily cap, for example.
+ * `retryAfter` is the server's `Retry-After` in seconds; wait this long.
  */
-export class RateLimitError extends APIError {
-  /** The server's `Retry-After`, in seconds, when it sent one. Wait this long. */
-  readonly retryAfter?: number;
-
-  constructor(
-    message: string,
-    init: {
-      statusCode: number;
-      problem?: Problem;
-      headers?: Record<string, string>;
-      retryAfter?: number;
-    },
-  ) {
-    super(message, init);
-    this.retryAfter = init.retryAfter;
-  }
-}
+export class RateLimitError extends APIError {}
 
 const BY_SLUG: Record<string, new (m: string, i: never) => APIError> = {
   unauthenticated: AuthenticationError as never,
@@ -187,10 +188,31 @@ function retryAfterSeconds(headers: Record<string, string>): number | undefined 
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** The API's own RFC 7807 problem documents carry a `type` under this URI. */
+const PROBLEM_TYPE_PREFIX = 'https://api.firmendata.com/problems/';
+
+/**
+ * Whether an error body is the API's own RFC 7807 problem document. A proxy's
+ * 502, Cloudflare's 520–524 or an HTML error page is not.
+ */
+export function isApiProblem(headers: Record<string, string>, body: unknown): boolean {
+  const contentType = (headers['content-type'] ?? '').split(';', 1)[0]!.trim().toLowerCase();
+  if (contentType !== 'application/problem+json') return false;
+  if (body === null || typeof body !== 'object') return false;
+  const type = (body as { type?: unknown }).type;
+  return typeof type === 'string' && type.startsWith(PROBLEM_TYPE_PREFIX);
+}
+
+/**
+ * Turn a non-2xx response into the most specific error available. `note` is
+ * appended to the message (the client uses it to say a live call may have
+ * been billed).
+ */
 export function buildError(
   statusCode: number,
   body: unknown,
   headers: Record<string, string>,
+  note?: string,
 ): APIError {
   const problem: Problem = body !== null && typeof body === 'object' ? (body as Problem) : {};
 
@@ -204,12 +226,15 @@ export function buildError(
     BY_STATUS[statusCode] ??
     (statusCode >= 500 ? ServerError : APIError);
 
-  const message = problem.detail ?? problem.message ?? problem.title ?? `HTTP ${statusCode}`;
+  let message = problem.detail ?? problem.message ?? problem.title ?? `HTTP ${statusCode}`;
+  if (note) message = `${message}${message.endsWith('.') ? '' : '.'} ${note}`;
   const init = {
     statusCode,
     problem,
     headers,
-    ...(Cls === (RateLimitError as never) ? { retryAfter: retryAfterSeconds(headers) } : {}),
+    ...(statusCode === 429 || statusCode === 503 || Cls === (RateLimitError as never)
+      ? { retryAfter: retryAfterSeconds(headers) }
+      : {}),
   };
   return new Cls(message, init as never);
 }

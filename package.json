@@ -1,6 +1,6 @@
 {
   "name": "firmendata",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Official TypeScript/JavaScript client for the firmendata API: company data from Germany, Austria, Switzerland, the UK, Ireland, Spain, Poland, Czechia, Belgium, Latvia, Denmark and Norway",
   "license": "MIT",
   "author": "FirmenData <info@firmendata.com>",
@@ -41,9 +41,14 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./package.json": "./package.json"
   },

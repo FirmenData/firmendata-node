@@ -76,6 +76,14 @@ function problem(slug: string, status: number) {
   };
 }
 
+/** The API's own RFC 7807 answer: `application/problem+json`. */
+function problemResponse(status: number, slug: string, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(problem(slug, status)), {
+    status,
+    headers: { 'content-type': 'application/problem+json', ...headers },
+  });
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -180,6 +188,50 @@ describe('lists', () => {
       sort: 'revenue',
       sort_direction: 'asc',
     });
+  });
+});
+
+describe('annual-accounts files and the credit balance', () => {
+  it('downloads a filed annual-accounts file as an ordinary call', async () => {
+    const body = {
+      object: 'financial_document_download',
+      eu_id: 'ATBRA.034170-000',
+      file_id: 'file_12345',
+      type: 'financial_statement_annual',
+      download_url: 'https://files.example/x',
+    };
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, body), { apiKey: 'k' });
+    const doc = await client.downloadFinancialDocument('ATBRA.034170-000', 'file_12345');
+    expect(doc.download_url).toBe('https://files.example/x');
+    expect(urlOf(fetchSpy).pathname).toBe(
+      '/v1/companies/ATBRA.034170-000/financials/documents/file_12345/download',
+    );
+    expect(urlOf(fetchSpy).search).toBe('');
+    expect((fetchSpy.mock.calls[0]![1] as RequestInit).method).toBe('GET');
+  });
+
+  it('encodes both path segments', async () => {
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, {}), { apiKey: 'k' });
+    await client.downloadFinancialDocument('DE/1', 'file 1');
+    expect(urlOf(fetchSpy).pathname).toBe(
+      '/v1/companies/DE%2F1/financials/documents/file%201/download',
+    );
+  });
+
+  it('reads the credit balance', async () => {
+    const body = {
+      object: 'credit_balance',
+      balance: 120,
+      free_monthly: 20,
+      free_monthly_allowance: 50,
+      purchased: 100,
+      spent_last_7_days: 30,
+      next_free_reset: '2027-01-01T00:00:00Z',
+    };
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, body), { apiKey: 'k' });
+    expect(await client.getCreditBalance()).toEqual(body);
+    expect(urlOf(fetchSpy).pathname).toBe('/v1/account/credits');
+    expect(urlOf(fetchSpy).search).toBe('');
   });
 });
 
@@ -363,11 +415,107 @@ describe('live calls are never billed twice', () => {
     expect(shouldRetry({ ...base, live: true })).toBe(false);
     expect(shouldRetry({ ...base, live: true, requestSent: false })).toBe(true);
     expect(shouldRetry({ ...base, live: true, statusCode: 504 })).toBe(false);
+    expect(shouldRetry({ ...base, live: true, statusCode: 504, fromApi: true })).toBe(false);
     expect(shouldRetry({ ...base, live: true, statusCode: 408 })).toBe(false);
-    expect(shouldRetry({ ...base, live: true, statusCode: 503 })).toBe(true);
+    for (const statusCode of [500, 502, 503, 520, 522, 524]) {
+      expect(shouldRetry({ ...base, live: true, statusCode })).toBe(false);
+    }
+    expect(shouldRetry({ ...base, live: true, statusCode: 500, fromApi: true })).toBe(true);
+    expect(shouldRetry({ ...base, live: true, statusCode: 503, fromApi: true })).toBe(true);
     expect(shouldRetry({ ...base, live: true, statusCode: 429 })).toBe(true);
     expect(shouldRetry({ ...base })).toBe(true);
     expect(shouldRetry({ ...base, statusCode: 504 })).toBe(true);
+    expect(shouldRetry({ ...base, statusCode: 502 })).toBe(true);
+  });
+
+  const notFromTheApi: Array<[string, () => Response]> = [
+    ['502 text', () => new Response('Bad Gateway', { status: 502 })],
+    [
+      '520 html',
+      () =>
+        new Response('<html>Cloudflare</html>', {
+          status: 520,
+          headers: { 'content-type': 'text/html' },
+        }),
+    ],
+    ['522 empty', () => new Response('', { status: 522 })],
+    [
+      '524 html',
+      () =>
+        new Response('<html>A timeout occurred</html>', {
+          status: 524,
+          headers: { 'content-type': 'text/html' },
+        }),
+    ],
+    // Looks like a problem, but is plain JSON — not the API's problem document.
+    ['500 plain json', () => jsonResponse(500, problem('server-error', 500))],
+    [
+      '503 foreign problem',
+      () =>
+        new Response(JSON.stringify({ type: 'https://example.com/problems/server-error' }), {
+          status: 503,
+          headers: { 'content-type': 'application/problem+json' },
+        }),
+    ],
+  ];
+
+  const liveCalls: Array<[string, (c: FirmenData) => Promise<unknown>]> = [
+    ['getCompany', (c) => c.getCompany('DE1', { fetchRealtime: true })],
+    ['getShareholders', (c) => c.getShareholders('DE1', { fetchRealtime: true })],
+    ['getUbo', (c) => c.getUbo('DE1', { fetchRealtime: true })],
+    ['getHistory', (c) => c.getHistory('DE1', { fetchRealtime: true })],
+    ['getFinancials', (c) => c.getFinancials('DE1', { fetchRealtime: true })],
+    ['search', (c) => c.search({ q: 'acme', fetch_realtime: true })],
+    ['listDocuments', (c) => c.listDocuments('DE1')],
+    ['downloadDocument', (c) => c.downloadDocument('DE1', { fileType: 'shareholder_list' })],
+  ];
+
+  for (const [label, respond] of notFromTheApi) {
+    for (const [method, run] of liveCalls) {
+      it(`does not retry ${method} on a ${label} and says it may be billed`, async () => {
+        const { client, fetchSpy } = clientWith(respond, { maxRetries: 2 });
+        const error = await run(client).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(ServerError);
+        expect((error as Error).message).toMatch(/billed/);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+      });
+    }
+
+    it(`still retries an ordinary GET on a ${label}`, async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const { client, fetchSpy } = clientWith(respond, { maxRetries: 2 });
+      const error = await client.getCompany('DE1').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ServerError);
+      expect((error as Error).message).not.toMatch(/billed/);
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+    });
+  }
+
+  for (const [status, slug] of [
+    [500, 'server-error'],
+    [503, 'service-unavailable'],
+    [502, 'bad-gateway'],
+  ] as const) {
+    it(`retries a live call on the API's own ${status} problem document`, async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const { client, fetchSpy } = clientWith(() => problemResponse(status, slug), {
+        maxRetries: 2,
+      });
+      const error = await client
+        .getUbo('DE1', { fetchRealtime: true })
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ServerError);
+      expect((error as Error).message).not.toMatch(/billed/);
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+    });
+  }
+
+  it('says a live gateway timeout may be billed', async () => {
+    const { client } = clientWith(() => problemResponse(504, 'gateway-timeout'), {
+      maxRetries: 2,
+    });
+    const error = await client.listDocuments('DE1').catch((e: unknown) => e);
+    expect((error as Error).message).toMatch(/billed/);
   });
 });
 
@@ -399,10 +547,50 @@ describe('Retry-After', () => {
   });
 
   it('shouldRetry gives up on a Retry-After above 20 s', () => {
-    const base = { method: 'GET', statusCode: 429, attempt: 0, maxRetries: 2 };
-    expect(shouldRetry({ ...base, retryAfterSeconds: 20 })).toBe(true);
-    expect(shouldRetry({ ...base, retryAfterSeconds: 21 })).toBe(false);
-    expect(shouldRetry({ ...base })).toBe(true);
+    for (const statusCode of [429, 503]) {
+      const base = { method: 'GET', statusCode, attempt: 0, maxRetries: 2 };
+      expect(shouldRetry({ ...base, retryAfterSeconds: 20 })).toBe(true);
+      expect(shouldRetry({ ...base, retryAfterSeconds: 21 })).toBe(false);
+      expect(shouldRetry({ ...base })).toBe(true);
+    }
+  });
+
+  it('honours and exposes a 503 Retry-After', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const delays: number[] = [];
+    const real = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+      delays.push(ms ?? 0);
+      return real(fn, ms);
+    }) as typeof setTimeout);
+    const { client, fetchSpy } = clientWith(
+      () => problemResponse(503, 'service-unavailable', { 'retry-after': '0.01' }),
+      { maxRetries: 2 },
+    );
+    const error = await client.search({ q: 'acme' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ServerError);
+    expect((error as ServerError).retryAfter).toBe(0.01);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    // Request timeouts (30 s) interleaved with the two Retry-After waits.
+    expect(delays.filter((ms) => ms !== 30_000)).toEqual([10, 10]);
+  });
+
+  it('raises a 503 at once when its Retry-After is above the cap', async () => {
+    const { client, fetchSpy } = clientWith(
+      () => problemResponse(503, 'service-unavailable', { 'retry-after': '120' }),
+      { maxRetries: 2 },
+    );
+    const error = await client.search({ q: 'acme' }).catch((e: unknown) => e);
+    expect((error as ServerError).retryAfter).toBe(120);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves retryAfter undefined on other errors', async () => {
+    const { client } = clientWith(() =>
+      problemResponse(500, 'server-error', { 'retry-after': '4' }),
+    );
+    const error = await client.search({ q: 'acme' }).catch((e: unknown) => e);
+    expect((error as ServerError).retryAfter).toBeUndefined();
   });
 });
 

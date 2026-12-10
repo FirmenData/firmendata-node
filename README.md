@@ -32,10 +32,15 @@ import { FirmenData } from 'firmendata';
 const fd = new FirmenData();
 const { data } = await fd.autocomplete('siemens');
 
-for (const hit of data) {
+for (const hit of data ?? []) {
   console.log(hit.eu_id, hit.display_name);
 }
 ```
+
+Top-level `await` works in ES modules: an `.mjs` file, or a project with
+`"type": "module"` in its `package.json`. In CommonJS
+(`const { FirmenData } = require('firmendata')`), put the calls inside an
+`async function` instead.
 
 Keyless calls are rate limited, modestly and by address — enough to try the
 API or run low-volume queries. Add a key for substantially higher limits plus
@@ -47,7 +52,7 @@ Limit suggestions to a country with `fd.autocomplete('siemens', { country: 'DE' 
 `DK` and `NO`; omit it to search across countries.
 
 Create a key at [firmendata.com](https://firmendata.com/de/developer/api-keys) —
-the free plan includes 100 credits.
+every account gets 800 free credits every month.
 
 ```ts
 const fd = new FirmenData({ apiKey: process.env.FIRMENDATA_API_KEY });
@@ -218,6 +223,30 @@ sent as `details`.
 included; `relationships.subsidiaries` lists the first 25, with
 `subsidiaries_total` for the count.
 
+### Annual-accounts files
+
+The filed Jahresabschluss or Konzernabschluss itself, for German and Austrian
+companies: pass the `attachment.file_id` of an entry in
+`financial_publications` whose attachment has `downloadable` set.
+
+```ts
+const fin = await fd.getFinancials(euId);
+const filed = (fin.financial_publications ?? []).find((pub) => pub.attachment?.downloadable);
+const fileId = filed?.attachment?.file_id;
+
+if (fileId) {
+  const doc = await fd.downloadFinancialDocument(euId, fileId);
+  console.log(doc.file_name, doc.content_type, doc.download_url);
+}
+```
+
+Files come as filed: HTML or XHTML for German filings, XML or PDF for Austrian
+ones. Austrian files carry the Firmenbuch's CC BY 4.0 credit in
+`attribution`; keep it with the file wherever you pass it on. The
+`download_url` is valid for one day. You pay once per file, so asking again
+for a new URL is free; a file that cannot be served throws `NotFoundError`
+and costs nothing.
+
 `summary` is `null` when nothing is on file. Within it, figures resolve to the
 most recent filing that actually carries each one, so revenue and profit can
 come from _different_ fiscal years — don't assume two share a year when
@@ -326,6 +355,12 @@ has already given up**, so the client treats them differently:
   once the request was sent — the retry could be billed a second time. It
   throws `APITimeoutError` (or `APIConnectionError`) instead; the call may
   still have completed and been billed.
+- It retries a server error (5xx) only when the response is the API's own
+  error document (`application/problem+json`): the API never bills a call
+  that failed on the server. Any other 5xx, such as a proxy's `502`, a
+  Cloudflare `520`–`524` or an HTML error page, and every `504` or `408`, is
+  not retried: the `ServerError` says the call may have completed and been
+  billed.
 
 ## Event feeds (Beta)
 
@@ -416,6 +451,26 @@ Webhook bodies are HMAC-SHA256 signed — verify `X-Firmendata-Signature`
 against the secret returned at creation. Omit `notification_type` to poll
 `listEvents()` on your own schedule instead.
 
+Manage subscriptions and read their delivery events:
+
+```ts
+const subs = await fd.listSubscriptions({ eu_id: euId }); // filter by company, or omit
+for (const s of subs.data ?? []) {
+  console.log(s.id, s.eu_id, s.subscription_type, s.cadence);
+}
+
+const first = subs.data?.[0];
+if (first) {
+  const one = await fd.getSubscription(first.id);
+  const events = await fd.listEvents(one.id, { limit: 20 }); // next page: pagination.next_cursor
+  for (const e of events.data ?? []) {
+    const event = await fd.getEvent(e.event_id); // one event, with the delivery details
+    console.log(event.event_id, event.outcome, event.started_at);
+  }
+  await fd.deleteSubscription(one.id); // stops checks and notifications
+}
+```
+
 Check your receiver before subscribing with
 `fd.testDelivery({ eu_id: euId, subscription_type: 'details', notification_type: 'webhook', webhook_url })`,
 and deliver a past event again with `fd.resendEvent(eventId)`.
@@ -439,18 +494,18 @@ try {
 }
 ```
 
-| Error                                    | Status | Meaning                                                            |
-| ---------------------------------------- | ------ | ------------------------------------------------------------------ |
-| `AuthenticationError`                    | 401    | Missing/invalid key, or a keyless call used a paid feature         |
-| `TokenExpiredError`                      | 401    | Key expired                                                        |
-| `InsufficientCreditsError`               | 402    | Balance too low for this call                                      |
-| `NotFoundError`                          | 404    | No such company, list, subscription or event                       |
-| `ConflictError`                          | 409    | Conflicts with existing state                                      |
-| `AmbiguousCompanyIdError`                | 409    | Incomplete German id matched several companies — see `.candidates` |
-| `ValidationError`                        | 422    | Bad parameters — see `.errors` (`{ param, message }[]`)            |
-| `RateLimitError`                         | 429    | Retries exhausted, or a long `Retry-After` — see `.retryAfter`     |
-| `ServerError`                            | 5xx    | Retried automatically for idempotent calls                         |
-| `APIConnectionError` / `APITimeoutError` | —      | No response at all                                                 |
+| Error                                    | Status | Meaning                                                               |
+| ---------------------------------------- | ------ | --------------------------------------------------------------------- |
+| `AuthenticationError`                    | 401    | Missing/invalid key, or a keyless call used a paid feature            |
+| `TokenExpiredError`                      | 401    | Key expired                                                           |
+| `InsufficientCreditsError`               | 402    | Balance too low for this call                                         |
+| `NotFoundError`                          | 404    | No such company, list, subscription or event                          |
+| `ConflictError`                          | 409    | Conflicts with existing state                                         |
+| `AmbiguousCompanyIdError`                | 409    | Incomplete German id matched several companies — see `.candidates`    |
+| `ValidationError`                        | 422    | Bad parameters — see `.errors` (`{ param, message }[]`)               |
+| `RateLimitError`                         | 429    | Retries exhausted, or a long `Retry-After` — see `.retryAfter`        |
+| `ServerError`                            | 5xx    | Retried for idempotent calls (realtime: see above); 503 `.retryAfter` |
+| `APIConnectionError` / `APITimeoutError` | —      | No response at all                                                    |
 
 `AmbiguousCompanyIdError` extends `ConflictError`. Choose a canonical id
 from `candidates` before retrying:
@@ -469,19 +524,29 @@ Automatic and deliberately conservative:
 
 - **429 is retried on any method** — the server rejects rate-limited calls
   before the handler runs, so nothing happened and nothing was billed. The
-  client waits for the server's `Retry-After`, up to 20 seconds. When the
-  server asks for longer — the keyless daily limit can ask for hours — the
-  `RateLimitError` is thrown at once, with `retryAfter` in seconds, instead of
-  holding your call open.
+  client waits for the server's `Retry-After` plus a random 0–250 ms, up to
+  20 seconds in total. When the server asks for longer — the keyless daily
+  limit can ask for hours — the `RateLimitError` is thrown at once, with
+  `retryAfter` in seconds, instead of holding your call open.
 - **5xx and connection failures are retried only for idempotent methods.** A
   `createSubscription` that times out may already have been applied; replaying
-  it would create a second one.
-- **Realtime calls are never retried once they may have reached the server**
-  — see [Realtime calls](#realtime-calls).
-- Backoff is exponential with full jitter, so clients that trip the same limit
-  together don't all return at the same instant.
+  it would create a second one. A `503` with `Retry-After` is waited out the
+  same way as a 429 (up to 20 seconds); a longer wait throws `ServerError` at
+  once with `retryAfter` set.
+- **Realtime calls are not retried once they may have been billed** — see
+  [Realtime calls](#realtime-calls).
+- Otherwise backoff is exponential with full jitter, so clients that trip the
+  same limit together don't all return at the same instant.
 
-Tune with `new FirmenData({ maxRetries })`; `0` disables it.
+Tune with `new FirmenData({ maxRetries })`; the default is 2 retries (3
+attempts), and `0` disables them.
+
+The rate limit applies per account, across all its keys. **Keep at most 5
+requests in flight per account**; more parallel calls only collect 429s and
+wait.
+
+`String(err)` includes the request id, for example
+`NotFoundError: Company not found. (request_id=8e510d86-...)`.
 
 ## Credits and response metadata
 
@@ -509,6 +574,14 @@ console.log('credits used so far:', creditsUsed);
 The callback may be `async`; the call waits for it. An error it throws
 reaches the caller of the method.
 
+`getCreditBalance()` returns what is left — `balance`, split into
+`free_monthly` (expires at `next_free_reset`) and `purchased` — plus
+`spent_last_7_days`. It is free and works with a balance of 0.
+
+```ts
+const { balance, free_monthly, purchased } = await fd.getCreditBalance();
+```
+
 ## Types
 
 Every request and response type is **derived from the OpenAPI contract**, not
@@ -530,7 +603,7 @@ new FirmenData({
   apiKey: '...', // optional — omit for the free autocomplete tier
   baseUrl: '...', // default https://api.firmendata.com
   timeoutMs: 30_000, // realtime calls wait at least 150_000
-  maxRetries: 2,
+  maxRetries: 2, // 0 disables retries
   appInfo: { name: 'acme-crm', version: '2.1.0', url: 'https://acme.example' },
   onResponse: (info) => console.log(info.requestId, info.creditsCharged),
   fetch: customFetch, // injection point for tests or a custom transport
