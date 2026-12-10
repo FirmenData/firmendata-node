@@ -12,11 +12,17 @@ import {
   APIConnectionError,
   APIError,
   APITimeoutError,
-  RateLimitError,
   buildError,
+  isApiProblem,
 } from './errors.js';
 import { FeedIterator } from './feeds.js';
-import { DEFAULT_MAX_RETRIES, backoffMs, shouldRetry, sleep } from './retry.js';
+import {
+  DEFAULT_MAX_RETRIES,
+  backoffMs,
+  liveCallMayHaveCompleted,
+  shouldRetry,
+  sleep,
+} from './retry.js';
 import type {
   AutocompleteQuery,
   AutocompleteResponse,
@@ -97,7 +103,11 @@ export interface FirmenDataOptions {
    * passes its own `timeoutMs`.
    */
   timeoutMs?: number;
-  /** Retries per request. `0` disables. See {@link shouldRetry}. */
+  /**
+   * Retries per request (default 2). `0` disables; negative values count as
+   * `0`, fractions are truncated, and `NaN` or `Infinity` fall back to the
+   * default. See {@link shouldRetry}.
+   */
   maxRetries?: number;
   /** Injection point for tests and for custom transports. */
   fetch?: typeof globalThis.fetch;
@@ -223,24 +233,61 @@ const LIVE_NOTE =
   'they may have reached the server: the server can still finish this one, and it is ' +
   'billed when it does.';
 
+const LIVE_STATUS_NOTE =
+  'This live call (fetchRealtime: true, document listing or download) was not retried: ' +
+  'the error did not come from the API itself, so the call may have completed and been ' +
+  'billed.';
+
+/** `maxRetries` as given, made safe: never negative, whole, and finite. */
+function retryBudget(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return DEFAULT_MAX_RETRIES;
+  return Math.max(0, Math.trunc(value));
+}
+
+/**
+ * `.` and `..` survive `encodeURIComponent` and are resolved as path
+ * navigation by `URL` — `/v1/companies/..` would reach a different endpoint —
+ * and an empty id leaves an empty segment. Reject all three before sending.
+ */
+function assertPathSegments(path: string): void {
+  for (const segment of path.split('/').slice(1)) {
+    if (segment === '' || segment === '.' || segment === '..') {
+      throw new TypeError(
+        `invalid path segment ${JSON.stringify(segment)} in ${path}: ` +
+          "ids must not be empty, '.' or '..'",
+      );
+    }
+  }
+}
+
 export class FirmenData {
-  readonly apiKey?: string;
   readonly baseUrl: string;
   readonly timeoutMs: number;
   readonly maxRetries: number;
+  // Private, so console.log, util.inspect and JSON.stringify of the client
+  // never print the key.
+  readonly #apiKey?: string;
   readonly #fetch: typeof globalThis.fetch;
   readonly #userAgent?: string;
   readonly #onResponse?: (info: ResponseInfo) => void | Promise<void>;
 
   constructor(options: FirmenDataOptions = {}) {
-    this.apiKey = options.apiKey;
+    this.#apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-    this.maxRetries = Math.max(0, options.maxRetries ?? DEFAULT_MAX_RETRIES);
+    this.maxRetries = retryBudget(options.maxRetries);
     // Bind so a bare `fetch` reference doesn't lose its `this`.
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#userAgent = userAgent(options.appInfo);
     this.#onResponse = options.onResponse;
+  }
+
+  /**
+   * The API key the client was created with. A getter on the prototype, not
+   * an own property, so logging or serialising the client does not reveal it.
+   */
+  get apiKey(): string | undefined {
+    return this.#apiKey;
   }
 
   // -- internals ------------------------------------------------------------
@@ -267,12 +314,13 @@ export class FirmenData {
       'X-FirmenData-Client': `node-sdk/${VERSION}`,
     };
     if (this.#userAgent) headers['User-Agent'] = this.#userAgent;
-    if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
+    if (this.#apiKey) headers.Authorization = `Bearer ${this.#apiKey}`;
     if (hasBody) headers['Content-Type'] = 'application/json';
     return headers;
   }
 
   async #request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    assertPathSegments(path);
     const url = this.#url(path, options.query);
     const hasBody = options.body !== undefined;
     const live = options.live === true || options.query?.fetch_realtime === true;
@@ -284,6 +332,7 @@ export class FirmenData {
       let statusCode: number | undefined;
       let retryAfterSeconds: number | undefined;
       let requestSent = true;
+      let fromApi = false;
       let info: ResponseInfo | undefined;
       let parsed: unknown = undefined;
       let error: Error | undefined;
@@ -316,8 +365,13 @@ export class FirmenData {
         info = responseInfo(response.status, headers, parsed);
 
         if (!response.ok) {
-          const apiError = buildError(response.status, parsed, headers);
-          if (apiError instanceof RateLimitError) retryAfterSeconds = apiError.retryAfter;
+          fromApi = isApiProblem(headers, parsed);
+          const note =
+            live && liveCallMayHaveCompleted(response.status, fromApi)
+              ? LIVE_STATUS_NOTE
+              : undefined;
+          const apiError = buildError(response.status, parsed, headers, note);
+          retryAfterSeconds = apiError.retryAfter;
           error = apiError;
         }
       } catch (caught) {
@@ -355,6 +409,7 @@ export class FirmenData {
           retryAfterSeconds,
           live,
           requestSent,
+          fromApi,
         })
       ) {
         throw error;
@@ -552,8 +607,8 @@ export class FirmenData {
 
   /**
    * Presigned download URL for a register document. A live, billed call:
-   * never retried once it may have reached the server, with a timeout of at
-   * least {@link REALTIME_TIMEOUT_MS} unless `timeoutMs` is set.
+   * never retried once it may have been billed, with a timeout of at least
+   * {@link REALTIME_TIMEOUT_MS} unless `timeoutMs` is set.
    * A German id without its register-number suffix or branch-court part is accepted when it
    * identifies exactly one company; otherwise an `AmbiguousCompanyIdError` lists the candidates.
    */
@@ -597,10 +652,15 @@ export class FirmenData {
    * A German id without its register-number suffix or branch-court part is accepted when it
    * identifies exactly one company; otherwise an `AmbiguousCompanyIdError` lists the candidates.
    */
-  downloadFinancialDocument(euId: string, fileId: string): Promise<FinancialDocumentDownload> {
+  downloadFinancialDocument(
+    euId: string,
+    fileId: string,
+    options: Pick<LiveCallOptions, 'timeoutMs'> = {},
+  ): Promise<FinancialDocumentDownload> {
     return this.#request(
       'GET',
       `/v1/companies/${encodeURIComponent(euId)}/financials/documents/${encodeURIComponent(fileId)}/download`,
+      { timeoutMs: options.timeoutMs },
     );
   }
 
@@ -741,7 +801,7 @@ export class FirmenData {
    * expire at `next_free_reset`; purchased credits never expire. To track
    * spend without polling, read `creditsCharged` in `onResponse`.
    */
-  getCreditBalance(): Promise<CreditBalance> {
-    return this.#request('GET', '/v1/account/credits');
+  getCreditBalance(options: Pick<LiveCallOptions, 'timeoutMs'> = {}): Promise<CreditBalance> {
+    return this.#request('GET', '/v1/account/credits', { timeoutMs: options.timeoutMs });
   }
 }

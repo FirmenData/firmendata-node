@@ -10,6 +10,46 @@ Additive, non-breaking.
   has `downloadable` set. Billed once per file.
 - `getCreditBalance()`: the account's free monthly and purchased credits.
   Free. New types `FinancialDocumentDownload` and `CreditBalance`.
+- Both new methods take an optional per-call `timeoutMs`.
+
+**Fixed**
+
+- Live calls (`fetchRealtime: true`, document listings and downloads) are no
+  longer retried after a server error that did not come from the API itself,
+  such as a proxy's 502, Cloudflare's 520–524 or an HTML error page. Such a
+  call may have completed and been billed; the `ServerError` now says so. A
+  server error from the API itself (`application/problem+json`) is still
+  retried, because the API never bills a call that failed on the server.
+- The API key no longer appears when the client is logged or serialised
+  (`console.log`, `util.inspect`, `JSON.stringify`). It is kept in a private
+  field; `client.apiKey` still reads it.
+- CommonJS TypeScript projects (`module: node16`/`nodenext`) now get the
+  CommonJS type declarations (`index.d.cts`) instead of failing to compile
+  the import.
+- A `503` with `Retry-After` is now waited out like a 429 (up to 20 seconds);
+  a longer wait is thrown at once.
+- `maxRetries: NaN` (or `Infinity`) no longer retries without end: it falls
+  back to the default of 2. Negative values count as 0, fractions are
+  truncated.
+- Ids that are empty, `.` or `..` now throw `TypeError` before anything is
+  sent. Encoded or not, they would have reached a different endpoint.
+
+**Changed**
+
+- `retryAfter` is now available on every `APIError`: set from the server's
+  `Retry-After` on a 429 or a 503, otherwise `undefined`.
+- A random 0–250 ms is added to the server's `Retry-After`, still within the
+  20-second cap, so clients that were told the same wait do not all return
+  at the same moment. The default stays at 2 retries.
+- `String(error)` for an `APIError` includes the request id, as in the Python
+  SDK.
+- README: 800 free credits every month; examples for the quick start and
+  annual-accounts files compile with `strictNullChecks`; top-level `await`
+  needs an ES module; the subscription methods `listSubscriptions`,
+  `getSubscription`, `deleteSubscription`, `listEvents` and `getEvent`; keep
+  at most 5 requests in flight per account.
+- The publish workflow only publishes from a version tag; a manual run from
+  a branch is skipped.
 
 ## 1.7.0 (2026-12-10)
 

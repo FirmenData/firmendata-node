@@ -534,6 +534,14 @@ describe('error mapping', () => {
     });
   }
 
+  it('includes the request id in toString, like Python', async () => {
+    const { client } = clientWith(() => jsonResponse(404, problem('not-found', 404)));
+    const err = (await client.getCompany('DE1').catch((e: unknown) => e)) as Error;
+    expect(String(err)).toBe('NotFoundError: boom (request_id=req-abc123)');
+    const bare = buildError(500, undefined, {});
+    expect(String(bare)).toBe('ServerError: HTTP 500');
+  });
+
   it('preserves the request id', async () => {
     const { client } = clientWith(() => jsonResponse(404, problem('not-found', 404)));
     await expect(client.autocomplete('sap')).rejects.toMatchObject({
@@ -641,8 +649,15 @@ describe('retry policy', () => {
     );
   });
 
-  it('prefers the server Retry-After', () => {
-    expect(backoffMs(0, { retryAfterSeconds: 3 })).toBe(3000);
+  it('prefers the server Retry-After, plus up to 250 ms of jitter within the cap', () => {
+    expect(backoffMs(0, { retryAfterSeconds: 3, random: () => 0 })).toBe(3000);
+    expect(backoffMs(0, { retryAfterSeconds: 3, random: () => 1 })).toBe(3250);
+    expect(backoffMs(0, { retryAfterSeconds: 20, random: () => 1 })).toBe(20_000);
+    const values = new Set(
+      Array.from({ length: 50 }, () => backoffMs(0, { retryAfterSeconds: 3 })),
+    );
+    expect(values.size).toBeGreaterThan(1);
+    for (const v of values) expect(v >= 3000 && v <= 3250).toBe(true);
   });
 
   it('jitters within the ceiling', () => {
@@ -694,5 +709,86 @@ describe('packaging', () => {
     const fd = new FirmenData();
     expect(fd.apiKey).toBeUndefined();
     expect(fd.baseUrl).toBe('https://api.firmendata.com');
+  });
+});
+
+describe('API key', () => {
+  const key = 'firmendata_live_secret_1234567890';
+
+  it('never shows up when the client is logged or serialised', async () => {
+    const { inspect } = await import('node:util');
+    const fd = new FirmenData({ apiKey: key });
+    expect(inspect(fd, { showHidden: true, depth: 5 })).not.toContain(key);
+    expect(JSON.stringify(fd)).not.toContain(key);
+    expect(JSON.stringify({ ...fd })).not.toContain(key);
+    expect(String(fd)).not.toContain(key);
+    expect(Object.keys(fd)).not.toContain('apiKey');
+    expect(Object.getOwnPropertyNames(fd)).not.toContain('apiKey');
+
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      logged.push(args.map((a) => inspect(a)).join(' '));
+    });
+    console.log(fd);
+    spy.mockRestore();
+    expect(logged.join('\n')).not.toContain(key);
+  });
+
+  it('is still readable through the getter and sent as a bearer token', async () => {
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, { data: [] }), {
+      apiKey: key,
+    });
+    expect(client.apiKey).toBe(key);
+    await client.autocomplete('sap');
+    const headers = (fetchSpy.mock.calls[0]![1] as RequestInit).headers as Record<
+      string,
+      string
+    >;
+    expect(headers.Authorization).toBe(`Bearer ${key}`);
+  });
+});
+
+describe('maxRetries', () => {
+  it.each([
+    [undefined, 2],
+    [Number.NaN, 2],
+    [Number.POSITIVE_INFINITY, 2],
+    [-1, 0],
+    [0, 0],
+    [1.9, 1],
+    [3, 3],
+  ])('%s becomes %s', (given, expected) => {
+    expect(new FirmenData({ maxRetries: given }).maxRetries).toBe(expected);
+  });
+
+  it('NaN does not retry forever', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { client, fetchSpy } = clientWith(
+      () => jsonResponse(500, problem('server-error', 500)),
+      {
+        maxRetries: Number.NaN,
+      },
+    );
+    await expect(client.getCompany('DE1')).rejects.toBeInstanceOf(ServerError);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    vi.restoreAllMocks();
+  });
+});
+
+describe('path segments', () => {
+  it.each(['', '.', '..'])('rejects %j before sending', async (segment) => {
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, {}), { apiKey: 'k' });
+    const calls = [
+      () => client.getCompany(segment),
+      () => client.getUbo(segment, { fetchRealtime: true }),
+      () => client.downloadFinancialDocument('DE1', segment),
+      () => client.getSubscription(segment),
+      () => client.getEvent(segment),
+    ];
+    for (const call of calls) {
+      await expect(call()).rejects.toThrow(/path segment/);
+      await expect(call()).rejects.toBeInstanceOf(TypeError);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
