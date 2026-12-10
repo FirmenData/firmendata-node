@@ -21,7 +21,7 @@ export interface paths {
          *     other response also reports what it cost in the `X-Credits-Charged` header,
          *     so a client can track its spend without polling this endpoint.
          */
-        get: operations["get_credit_balance_v1_account_credits_get"];
+        get: operations["getCreditBalance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -68,7 +68,7 @@ export interface paths {
         };
         /**
          * Advanced search
-         * @description Full-text + filter search over German, Swiss and Austrian commercial registers and the UK Companies House register. Cursor-paginated,
+         * @description Full-text + filter search over the company registers of every country `country` accepts. Cursor-paginated,
          *     up to 50 hits per page. `total_approx` caps at 10,000 — tighten filters for an
          *     exact count.
          *
@@ -85,8 +85,10 @@ export interface paths {
          *     Setting `fetch_realtime=true` additionally searches the German registers live
          *     for `q` (or `company_name`, one of which is then required) and appends any
          *     companies not yet known to firmendata to the first page, carrying identity and
-         *     seat only. First page only — omit `cursor`. Not run when `country` is set to a
-         *     country other than `DE` (GB, CH, AT): the response is then the local result,
+         *     seat only (`legal_status` is `null`). They are appended only when no filter
+         *     other than `q`, `company_name` and `country` is set, because nothing else is
+         *     known about them yet. First page only — omit `cursor`. Not run when `country`
+         *     is set to a country other than `DE`: the response is then the local result,
          *     with `freshness.realtime_fetching_status=realtime_fetching_disabled`.
          *
          *
@@ -163,12 +165,14 @@ export interface paths {
          *     `register_extract_current` and `register_extract_chronological` are generated
          *     on request and have no `document_id`; download them by `file_type`.
          *     `stored` indicates that a copy is already available for immediate download.
+         *     Document types a company does not serve because they carry data removed at a
+         *     data subject's request (GDPR) are left out.
          *
          *     When the registries are unreachable or the company is no longer listed,
          *     the response serves the stored catalog with the outcome in `freshness`.
          *     Unreachable-registry, unavailable-company and empty answers are not billed.
-         *     Swiss, Austrian, UK, Irish and Spanish companies return an empty list with `coverage.status=not_applicable`
-         *     and the explanation in `coverage.reason`;
+         *     Companies of every country other than Germany (DE) return an empty list with
+         *     `coverage.status=not_applicable` and the explanation in `coverage.reason`, and are not billed;
          *     for UK companies `coverage.external_url` links to the filing history at Companies House.
          *     This endpoint accepts no `fetch_realtime` parameter.
          *
@@ -228,10 +232,16 @@ export interface paths {
          *       `freshness.realtime_fetching_status`; the response still falls back to the most
          *       recent available file when realtime fetching fails.
          *
+         *     Register documents exist for German (DE) companies only: a company of any
+         *     other country answers `404`, with the reason in `detail`.
+         *
          *     Returns `404` when no matching document is available — the `detail`
          *     field distinguishes whether the document is unknown to the German
          *     registries, whether the company is no longer present in the registries,
-         *     or whether the registries were unreachable. A `404` costs no credits. The
+         *     or whether the registries were unreachable. A company with data removed at
+         *     a data subject's request (GDPR: a person, the street address or the
+         *     register text) serves none of the document types that carry it, since a
+         *     filed document cannot be redacted: those return `404` too. A `404` costs no credits. The
          *     `download_url` is valid for 1 day; refetch this endpoint to obtain a new
          *     URL when it expires.
          *
@@ -267,7 +277,7 @@ export interface paths {
          *     - **Multi-year history** — per fiscal year: top-line metrics plus the top-level balance-sheet and P&L positions (see *Two levels of detail* below)
          *     - **Employee time series** — total, full-time, and part-time headcount per year
          *     - **Group relationships** — parent company and known subsidiaries sourced from consolidated filings, and — for a company that no longer publishes its own accounts — a link to the parent whose group accounts carry its current figures (`group_accounts`)
-         *     - **Filed Bilanzen** — list of Jahresabschluss and Konzernabschluss filings with type and publication date (PDF downloads are not exposed in v1)
+         *     - **Filed Bilanzen** — list of Jahresabschluss and Konzernabschluss filings with type and publication date; download a filing's file with `GET /v1/companies/{eu_id}/financials/documents/{attachment.file_id}/download` (DE, AT)
          *
          *     ### Live refresh
          *
@@ -336,6 +346,14 @@ export interface paths {
          *     filed documents the register mentions, with their periods and filing dates,
          *     are in `pl_register.filings` on `GET /v1/companies/{eu_id}`.
          *
+         *     ### Other countries
+         *
+         *     Swiss (CH), Czech (CZ) and Belgian (BE) companies come back without figures
+         *     (the empty shape, not charged). Austrian (AT) figures come from the annual
+         *     accounts filed with the Firmenbuch, UK (GB) figures from the accounts filed at
+         *     Companies House, and Latvian (LV) and Danish (DK) figures from the annual
+         *     reports their registers publish, each where a company has filed them.
+         *
          *     ### Companies covered by a parent's group accounts
          *
          *     German subsidiaries may stop publishing their own annual accounts once a
@@ -365,6 +383,50 @@ export interface paths {
          *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
          */
         get: operations["getCompanyFinancials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{eu_id}/financials/documents/{file_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a filed annual-accounts file
+         * @description Return a short-lived presigned download URL for one filed annual-accounts file
+         *     (Jahresabschluss, Konzernabschluss) and its metadata.
+         *
+         *     - **`file_id`** — the `attachment.file_id` of an entry in
+         *       `financial_publications[]` from `GET /v1/companies/{eu_id}/financials`.
+         *
+         *     Files are served as filed with the register:
+         *
+         *     | Country | Source | Format |
+         *     |---|---|---|
+         *     | DE | Unternehmensregister publications; ESEF reports of listed companies | HTML, XHTML |
+         *     | AT | Firmenbuch Jahresabschlüsse | XML (structured UGB positions) or PDF |
+         *
+         *     Other countries return `404`. Austrian files carry the Firmenbuch's CC BY 4.0
+         *     credit in `attribution`: keep it with the file wherever you pass it on.
+         *
+         *     Returns `404` when the file does not belong to the company, is not an
+         *     annual-accounts file, or cannot be served; a `404` costs no credits. The
+         *     `download_url` is valid for 1 day; call this endpoint again for a new one. You pay once per
+         *     file: a file you downloaded before, here or on firmendata.com, costs nothing again.
+         *
+         *
+         *     ## Pricing
+         *
+         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         */
+        get: operations["downloadFinancialDocument"];
         put?: never;
         post?: never;
         delete?: never;
@@ -458,15 +520,17 @@ export interface paths {
          *     limited partners for KG, and a sole shareholder when disclosed for AG.
          *     Realtime fetching is disabled.
          *
+         *     **Switzerland (CH):** shareholders of a GmbH / Sàrl / Sagl, replayed from the
+         *     Swiss Official Gazette of Commerce (SHAB) publications; other Swiss legal
+         *     forms are `not_applicable`. Realtime fetching is disabled.
+         *
          *     **United Kingdom (GB):** always `not_applicable`. No UK register publishes a
          *     structured shareholder list; owners and controllers above 25 % are persons
          *     with significant control, returned by `GET /v1/companies/{eu_id}/ubo`.
          *
-         *     **Ireland (IE):** always `not_applicable`, with `coverage.reason`: the
-         *     Companies Registration Office (CRO) publishes no shareholder list as open data.
-         *
-         *     **Spain (ES):** always `not_applicable`, with `coverage.reason`: shareholder
-         *     lists of Spanish companies are not public.
+         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK) and Norway (NO):** always `not_applicable`, with the country's reason in
+         *     `coverage.reason` (for example, the Irish Companies Registration Office
+         *     publishes no shareholder list as open data).
          *
          *     A response without a cap table (`coverage.status` other than `available`)
          *     costs no credits.
@@ -563,13 +627,13 @@ export interface paths {
          *       (each branch is independently a control link, and the root-edge
          *       shares add up).
          *
-         *     **Ireland (IE):** always `not_applicable` with `coverage.reason`. Irish
-         *     beneficial owners are kept in the Register of Beneficial Ownership (RBO),
-         *     closed to general public access since the ruling of the Court of Justice of
-         *     the European Union of 22 November 2022.
+         *     **Switzerland (CH) and Austria (AT):** `not_applicable` with
+         *     `coverage.reason`; no ownership chain is walked for their companies yet.
          *
-         *     **Spain (ES):** always `not_applicable` with `coverage.reason`: beneficial
-         *     owners of Spanish companies are not public.
+         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK) and Norway (NO):** always `not_applicable` with the country's reason in
+         *     `coverage.reason`. Irish beneficial owners, for example, are kept in the
+         *     Register of Beneficial Ownership (RBO), closed to general public access since
+         *     the ruling of the Court of Justice of the European Union of 22 November 2022.
          *
          *     **United Kingdom (GB):** the chain is read from the Companies House
          *     registers of persons with significant control (PSC), not from cap tables.
@@ -773,16 +837,16 @@ export interface paths {
          * Create subscription
          * @description Create a webhook, email, or async (poll-only) subscription for a single
          *     company. German (DE) companies support every `subscription_type`;
-         *     Austrian (AT), Swiss (CH) and UK (GB) companies support the types their
-         *     register has data for (a 422 names the reason otherwise):
+         *     companies of the other countries support the types their register has data
+         *     for (a 422 names the reason otherwise):
          *
-         *     | type | DE | AT | CH | GB |
-         *     |---|---|---|---|---|
-         *     | `details` | ✓ | ✓ | ✓ | ✓ |
-         *     | `history` | ✓ | ✓ ¹ | ✓ ¹ | ✓ ¹ |
-         *     | `shareholders` | ✓ | – | ✓ GmbH / Sàrl / Sagl | – ² |
-         *     | `ubo` | ✓ | – | – | ✓ PSC |
-         *     | `doc_*` | ✓ | – | – | – |
+         *     | type | DE | CH | AT | GB | IE | ES | PL | CZ | BE | LV | DK | NO |
+         *     |---|---|---|---|---|---|---|---|---|---|---|---|---|
+         *     | `details` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+         *     | `history` | ✓ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ |
+         *     | `shareholders` | ✓ | ✓ GmbH / Sàrl / Sagl | – | – ² | – | – | – | – | – | – | – | – |
+         *     | `ubo` | ✓ | – | – | ✓ PSC | – | – | – | – | – | – | – | – |
+         *     | `doc_*` | ✓ | – | – | – | – | – | – | – | – | – | – | – |
          *
          *     ¹ Outside Germany `history` carries the legal-status timeline (insolvency,
          *     liquidation, dissolution); fires when a new legal-status event appears.
@@ -792,11 +856,11 @@ export interface paths {
          *
          *     * **DE** — a newer Handelsregister entry / document publish date; every
          *       check reads the register live.
-         *     * **AT / CH** — a newer last register entry (Firmenbuch entry, Swiss
-         *       Official Gazette of Commerce publication) in the register data
-         *       firmendata keeps current; Swiss `shareholders` fires on a newer
-         *       replayed publication. No live fetch: `freshness` shows when the data
-         *       was last loaded.
+         *     * **Every country except DE and GB** (AT, CH, …) — a newer last register entry
+         *       (for example a Firmenbuch entry or a Swiss Official Gazette of Commerce
+         *       publication) in the register data firmendata keeps current; Swiss
+         *       `shareholders` fires on a newer replayed publication. No live fetch:
+         *       `freshness` shows when the data was last loaded.
          *     * **GB** — every check re-reads the company from Companies House.
          *       `details` fires on a newer Companies House filing (any category:
          *       officers, address, name, PSC, accounts, confirmation statement,
@@ -960,8 +1024,8 @@ export interface paths {
          * Test delivery
          * @description Send one **real** sample notification — webhook **or** email — using
          *     the same rendering, signing, and delivery path as production. **No
-         *     subscription is created**, nothing is stored and no data is fetched.
-         *     Safe and cheap to call repeatedly from your CI / integration tests.
+         *     subscription is created** and nothing is stored. Free, so safe to call
+         *     repeatedly from your CI / integration tests.
          *
          *     Pick the transport via `notification_type`:
          *
@@ -976,7 +1040,8 @@ export interface paths {
          *       (subject + HTML body) and sends it to `recipient_email`. Subject
          *       is prefixed with `[TEST]`; the body carries an explicit "this is a
          *       test" banner so a human reading the inbox can't mistake it for a
-         *       live update. For `doc_*` subscription types the response also
+         *       live update. At most 20 test emails per account and UTC day (`429`
+         *       after that). For `doc_*` subscription types the response also
          *       attaches a tiny on-the-fly **sample PDF** so the customer's
          *       attachment handling (parse Content-Type, save to disk,
          *       forward to S3, …) can be exercised end to end. In production the
@@ -1000,11 +1065,12 @@ export interface paths {
          *
          *     * Parsed-data types (`details`, `history`, `shareholders`, `ubo`)
          *       deliver the **same response shape as the corresponding
-         *       `GET /v1/companies/{eu_id}[/...]` endpoint**. When the
-         *       `eu_id` you pass is known to firmendata the test endpoint embeds the
-         *       real current data; when it does not, `data` is a sparse placeholder
-         *       containing only `{eu_id}` — the field set is what varies, the schema
-         *       does not.
+         *       `GET /v1/companies/{eu_id}[/...]` endpoint**. When you already hold a
+         *       subscription of the same `subscription_type` for that `eu_id`, the test
+         *       embeds the company's real current data; otherwise `data` is a sparse
+         *       placeholder containing only `{eu_id}` (the test is free, so it never
+         *       hands out data you have not paid for) — the field set is what varies,
+         *       the schema does not.
          *     * `doc_*` types deliver `{url, expires_at, file_id, file_type,
          *       fetched_at}` directly under `data`. In test mode the `url` points at
          *       the v1 documents endpoint (clearly identifiable as a test artifact);
@@ -1159,7 +1225,7 @@ export interface paths {
         };
         /**
          * Get subscription
-         * @description Returns the subscription plus the most recent delivery attempt embedded in `last_delivery`. Use this endpoint to poll the status of a `one_time` subscription while you wait for the data to become available.
+         * @description Returns the subscription plus the most recent delivery attempt embedded in `last_event`. Use this endpoint to poll the status of a `one_time` subscription while you wait for the data to become available.
          *
          *     ## Pricing
          *
@@ -1377,10 +1443,10 @@ export interface components {
             company_number?: string | null;
             /**
              * Country Code
-             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
+             * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
             /**
              * Display Name
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
@@ -1548,6 +1614,181 @@ export interface components {
             trade_payables?: components["schemas"]["Money"] | null;
         };
         /**
+         * BeLegalForm
+         * @description A Belgian legal form as the Crossroads Bank for Enterprises codes it.
+         */
+        BeLegalForm: {
+            /**
+             * Abbreviation Fr
+             * @description The French abbreviation.
+             * @example SRL
+             */
+            abbreviation_fr?: string | null;
+            /**
+             * Abbreviation Nl
+             * @description The Dutch abbreviation.
+             * @example BV
+             */
+            abbreviation_nl?: string | null;
+            /**
+             * Code
+             * @description The register's three-digit legal-form code.
+             * @example 610
+             */
+            code: string;
+            /**
+             * Name De
+             * @description The official German name.
+             * @example Gesellschaft mit beschränkter Haftung
+             */
+            name_de?: string | null;
+            /**
+             * Name En
+             * @description The official English name.
+             * @example Private limited company
+             */
+            name_en?: string | null;
+            /**
+             * Name Fr
+             * @description The official French name.
+             * @example Société à responsabilité limitée
+             */
+            name_fr?: string | null;
+            /**
+             * Name Nl
+             * @description The official Dutch name.
+             * @example Besloten Vennootschap
+             */
+            name_nl?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `be_legal_form`.
+             * @default be_legal_form
+             * @constant
+             */
+            object: "be_legal_form";
+        };
+        /**
+         * BeMainActivity
+         * @description The main activity of a Belgian company as the register records it (NACE-BEL).
+         */
+        BeMainActivity: {
+            /**
+             * Code
+             * @description The NACE-BEL code as recorded, dotted (five or seven digits).
+             * @example 62.010
+             */
+            code: string;
+            /**
+             * Object
+             * @description Discriminator. Always `be_main_activity`.
+             * @default be_main_activity
+             * @constant
+             */
+            object: "be_main_activity";
+            /**
+             * Title
+             * @description The English title of its NACE class; `null` when not known.
+             * @example Computer programming activities
+             */
+            title?: string | null;
+            /**
+             * Version
+             * @description The NACE-BEL edition: `2025` (NACE Rev. 2.1), `2008` (NACE Rev. 2) or `2003`.
+             * @example 2025
+             */
+            version: string;
+        };
+        /**
+         * BeRegisterBlock
+         * @description The company's facts from the Belgian Crossroads Bank for Enterprises (KBO/BCE).
+         *
+         *     Present for Belgian (BE) companies. Natural persons are not included.
+         *     Source: FPS Economy, KBO/BCE open data. Not an official extract.
+         */
+        BeRegisterBlock: {
+            /**
+             * Data As Of
+             * @description Date of the register data these facts were read from.
+             */
+            data_as_of?: string | null;
+            /**
+             * Ended On
+             * @description Date the company stopped; `null` unless deleted.
+             */
+            ended_on?: string | null;
+            /**
+             * Enterprise Number
+             * @description The enterprise number, dotted.
+             * @example 0403.170.701
+             */
+            enterprise_number: string;
+            /**
+             * Establishments
+             * @description Number of the company's establishment units (sites) on record.
+             * @default 0
+             * @example 3
+             */
+            establishments: number;
+            /** @description The legal form as filed; differs from `legal_form` for a company that has not adapted its articles to the 2019 Companies Code. */
+            filed_legal_form?: components["schemas"]["BeLegalForm"] | null;
+            /**
+             * Juridical Situation
+             * @description The official English description of that situation.
+             * @example Normal situation
+             */
+            juridical_situation?: string | null;
+            /**
+             * Juridical Situation Code
+             * @description The register's three-digit juridical situation code (`000` normal, `012` voluntary liquidation, `050` bankruptcy, …).
+             * @example 000
+             */
+            juridical_situation_code?: string | null;
+            /** @description The legal form as it reads today under the 2019 Companies Code (an old `BVBA / SPRL` reads as `BV / SRL`); the form as filed when the register states no reading. */
+            legal_form?: components["schemas"]["BeLegalForm"] | null;
+            /** @description The main activity; `null` when none is recorded. */
+            main_activity?: components["schemas"]["BeMainActivity"] | null;
+            /**
+             * Object
+             * @description Discriminator. Always `be_register`.
+             * @default be_register
+             * @constant
+             */
+            object: "be_register";
+            /**
+             * Replaced By
+             * @description The enterprise number that replaced this one (a closed duplicate number), dotted.
+             */
+            replaced_by?: string | null;
+            /**
+             * Seat Country
+             * @description ISO 3166-1 alpha-2 country of the registered seat when it is outside Belgium; null for a Belgian seat
+             */
+            seat_country?: string | null;
+            /**
+             * Situation Since
+             * @description Date the juridical situation started; `null` when not known.
+             */
+            situation_since?: string | null;
+            /**
+             * Started On
+             * @description The register's start date (for a legal person, its founding).
+             */
+            started_on?: string | null;
+            /**
+             * Status
+             * @description The company's status: `active`, `in_liquidation` (a solvent or court-ordered liquidation), `insolvent` (bankruptcy or judicial reorganisation), `dissolved` or `deleted` (stopped and removed from the register).
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "deleted";
+            /**
+             * Status Since
+             * @description Date the status took effect; `null` for an active company or when not known.
+             */
+            status_since?: string | null;
+        };
+        /**
          * BeneficialOwner
          * @description A natural person who qualifies as a beneficial owner of the
          *     root: a UK person with significant control, or an owner
@@ -1593,18 +1834,29 @@ export interface components {
          */
         BilanzAttachment: {
             /**
+             * Content Type
+             * @description Media type of the stored file (`text/html`, `application/xhtml+xml`, `application/xml`, `application/pdf`, `application/zip`), when known.
+             */
+            content_type?: string | null;
+            /**
+             * Downloadable
+             * @description Whether the download endpoint serves this file: the company's country offers annual-accounts files (DE, AT) and the file is stored in a known format.
+             * @default false
+             */
+            downloadable: boolean;
+            /**
              * Fetched At
              * @description When firmendata last fetched the file.
              */
             fetched_at?: string | null;
             /**
              * File Id
-             * @description firmendata file identifier.
+             * @description firmendata file identifier. When `downloadable` is true, download the file with `GET /v1/companies/{eu_id}/financials/documents/{file_id}/download`.
              */
             file_id: string;
             /**
              * File Name
-             * @description Original file name as published.
+             * @description File name as published, without extension; the download's `file_name` adds it.
              */
             file_name?: string | null;
             /**
@@ -1614,7 +1866,7 @@ export interface components {
             file_size_bytes?: number | null;
             /**
              * File Type
-             * @description Attachment kind (`annual_report_pdf`, `consolidated_report_pdf`, `combined_report_pdf`).
+             * @description Attachment kind (`annual_report_pdf`, `consolidated_report_pdf`, `combined_report_pdf`). The names are historical: the file's format is `content_type`, often HTML or XML.
              */
             file_type?: string | null;
             /**
@@ -2168,6 +2420,8 @@ export interface components {
              * @description Persons authorised to sign for the company without being on the management board (German/Austrian Prokura, Swiss Zeichnungsberechtigte)
              */
             authorised_signatories?: components["schemas"]["Member"][];
+            /** @description The company's facts from the Belgian Crossroads Bank for Enterprises: enterprise number, legal form as it reads today and as filed, juridical situation and its date, status, start date, number of establishments, main activity and a replacing number. `null` unless the company is a Belgian (BE) company. Source: FPS Economy, KBO/BCE open data. */
+            be_register?: components["schemas"]["BeRegisterBlock"] | null;
             /** @description Business profile (products, segments, keywords). `null` when no products, segments, or keywords are available. */
             business_info?: components["schemas"]["BusinessBlock"] | null;
             /**
@@ -2179,17 +2433,17 @@ export interface components {
             charity?: components["schemas"]["CharityBlock"] | null;
             /**
              * Company Number
-             * @description UK Companies House company number (8 characters, leading zeros kept), the Irish Companies Registration Office (CRO) company number (without leading zeros), the Spanish register sheet: `RM`, the provincial registry code and the sheet number (`RM M 903232`), or the Polish KRS number (10 digits, leading zeros kept: `0000019193`). Null elsewhere.
+             * @description UK Companies House company number (8 characters, leading zeros kept), the Irish Companies Registration Office (CRO) company number (without leading zeros), the Spanish register sheet: `RM`, the provincial registry code and the sheet number (`RM M 903232`), the Polish KRS number (10 digits, leading zeros kept: `0000019193`), the Latvian registration number (`40003032949`; 11 digits, 9 for an early entry), or the Belgian enterprise number, dotted (`0403.170.701`). Null elsewhere.
              */
             company_number?: string | null;
             /** @description Contact and web presence (domain, logo, social profiles). */
             contact: components["schemas"]["ContactBlock"];
             /**
              * Country Code
-             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register, `IE` for the Irish Companies Registration Office (CRO) register, `ES` for the Spanish Registro Mercantil (as published in the gazette BORME).
+             * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
             /** @description The company's facts from the Czech public register: IČO, register part, file number and court, registration and deletion dates, objects of business, activity codes and the employee size class. `null` unless the company is a Czech (CZ) company. Source: Ministerstvo spravedlnosti ČR, veřejný rejstřík. */
             cz_register?: components["schemas"]["CzRegisterBlock"] | null;
             /**
@@ -2204,6 +2458,8 @@ export interface components {
             display_name: string;
             /** @description Current officers of a UK (GB) company who are disqualified today on the Companies House register of disqualified directors (orders, undertakings, sanctions): officer name and role, type, statutory section, start and end date and the companies the conduct related to. Matched by the Companies House person number. `null` for other countries; `count: 0` when no current officer is disqualified. Removed or ended disqualifications drop out with the next weekly snapshot. Source: Companies House; contains public sector information licensed under the Open Government Licence v3.0. */
             disqualified_officers?: components["schemas"]["DisqualifiedOfficersBlock"] | null;
+            /** @description The company's facts from the Danish Central Business Register (CVR): CVR number, legal form, status, start and end dates, main industry, secondary names, the reklamebeskyttet flag, number of production units and the corporate tax list's newest years. `null` unless the company is a Danish (DK) company. Source: Erhvervsstyrelsen, CVR (CC BY 4.0); tax lists: Skattestyrelsen. */
+            dk_register?: components["schemas"]["DkRegisterBlock"] | null;
             /**
              * Documents
              * @description Downloadable register documents available for this company (Aktueller Abdruck, Chronologischer Abdruck, Liste der Gesellschafter, Articles of Association — Gesellschaftsvertrag / Satzung / Statut depending on legal form, Anmeldung, Musterprotokoll). Use `GET /companies/{eu_id}/documents/download` to obtain a presigned URL for any entry.
@@ -2289,11 +2545,15 @@ export interface components {
             legal_status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "inactive" | "deleted";
             /** @description LEI-based ownership graph — parent and direct children when the company has an LEI. `null` when the company has no LEI and no LEI-graph relations are available. */
             lei_graph?: components["schemas"]["LeiGraphBlock"] | null;
+            /** @description The company's facts from the Latvian Register of Enterprises: registration number, SEPA identifier, legal form, status and its date, registration and removal dates, capital and former names. `null` unless the company is a Latvian (LV) company. Source: Latvijas Republikas Uzņēmumu reģistrs. */
+            lv_register?: components["schemas"]["LvRegisterBlock"] | null;
             /**
              * Management
              * @description Management members from the register entry (managing directors, supervisory board). Excludes non-management roles like Rechtsträger and Registergericht. Current members only: officers who have left are not listed.
              */
             management?: components["schemas"]["Member"][];
+            /** @description The company's facts from the Norwegian Central Coordinating Register for Legal Entities: organisation number, legal form, registration and foundation dates, register memberships, bankruptcy and liquidation flags with their dates, capital, headcount and the newest filed accounts year. Present only for a Norwegian (NO) company. Source: Brønnøysundregistrene (NLOD). */
+            no_register?: components["schemas"]["NoRegisterBlock"] | null;
             /**
              * Object
              * @description Discriminator. Always `company`.
@@ -2358,9 +2618,9 @@ export interface components {
             vat_check?: components["schemas"]["VatCheck"] | null;
             /**
              * Vat Verification Source
-             * @description How `ust_id_nr` was verified: `vies` = the EU VIES service confirmed the number under this company's name; `uid_register` = the Swiss UID register confirmed an active VAT entry; `revenue_htb` = the Irish Revenue Commissioners' Help to Buy contractor list names this company exactly. `null` when not verified.
+             * @description How `ust_id_nr` was verified: `vies` = the EU VIES service confirmed the number under this company's name; `uid_register` = the Swiss UID register confirmed an active VAT entry; `revenue_htb` = the Irish Revenue Commissioners' Help to Buy contractor list names this company exactly; `tax_register` = the country's own VAT register lists this company as an active VAT payer under the number (a domestic registration, not confirmed in VIES, so possibly not valid for intra-EU trade; Poland: the Ministry of Finance's VAT taxpayer list). `null` when not verified.
              */
-            vat_verification_source?: ("vies" | "uid_register" | "revenue_htb") | null;
+            vat_verification_source?: ("vies" | "uid_register" | "revenue_htb" | "tax_register") | null;
             /**
              * Vat Verified
              * @description Whether `ust_id_nr` is confirmed to belong to this company: `true` when the tax authority's own record ties it to the company (see `vat_verification_source`), `false` when it is shown from other evidence only (e.g. the company's website), `null` when no VAT number is shown.
@@ -2368,7 +2628,7 @@ export interface components {
             vat_verified?: boolean | null;
             /**
              * Vat Verified At
-             * @description When the verification was made: the VIES or UID register check, or the date of the Revenue list. `null` when not verified.
+             * @description When the verification was made: the VIES, UID register or tax register check, or the date of the Revenue list. `null` when not verified.
              */
             vat_verified_at?: string | null;
             /**
@@ -2526,10 +2786,10 @@ export interface components {
         CompanyDocumentList: {
             /**
              * Country Code
-             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register, `IE` for the Irish Companies Registration Office (CRO) register.
+             * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
             /** @description Whether register document downloads apply to this company. */
             coverage: components["schemas"]["DocumentsCoverage"];
             /**
@@ -2908,6 +3168,11 @@ export interface components {
          */
         ContactBlock: {
             /**
+             * Direct Marketing Notice
+             * @description Set when the register forbids using the company's contact data for direct marketing (Danish companies marked reklamebeskyttet, CVR-loven § 19); show it with the contact data.
+             */
+            direct_marketing_notice?: string | null;
+            /**
              * Impressum Url
              * @description URL of the company's Impressum page.
              */
@@ -2949,7 +3214,7 @@ export interface components {
          * Country
          * @enum {string}
          */
-        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
+        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
         /**
          * CreditBalance
          * @description Credits left on the account that owns the bearer token.
@@ -2957,7 +3222,7 @@ export interface components {
         CreditBalance: {
             /**
              * Balance
-             * @description Credits you can spend now: `free_monthly` + `purchased`. A call that costs more than this is rejected with `402`.
+             * @description Credits you can spend now: `free_monthly` + `purchased`. A call that costs more than this (less what your calls still running hold) is rejected with `402`, unless your plan covers it.
              * @example 1250
              */
             balance: number;
@@ -2994,7 +3259,7 @@ export interface components {
             purchased: number;
             /**
              * Spent Last 7 Days
-             * @description Credits your API calls spent in the last 7 days, to forecast how long `balance` lasts.
+             * @description Credits your API calls took from `balance` in the last 7 days, to forecast how long it lasts. Calls your plan covers are not counted.
              * @example 340
              */
             spent_last_7_days: number;
@@ -3248,6 +3513,183 @@ export interface components {
             /** Officers */
             officers?: components["schemas"]["DisqualifiedOfficer"][];
         };
+        /**
+         * DkIndustry
+         * @description The main industry as the Danish register records it (Dansk Branchekode).
+         */
+        DkIndustry: {
+            /**
+             * Code
+             * @description The six-digit Danish industry code.
+             * @example 620100
+             */
+            code: string;
+            /**
+             * Object
+             * @description Discriminator. Always `dk_industry`.
+             * @default dk_industry
+             * @constant
+             */
+            object: "dk_industry";
+            /**
+             * Scheme
+             * @description `DB25` (from 2025) or `DB07`.
+             * @example DB25
+             */
+            scheme: string;
+            /**
+             * Text
+             * @description The register's Danish title of the code.
+             */
+            text?: string | null;
+        };
+        /**
+         * DkLegalForm
+         * @description A Danish legal form as the Central Business Register (CVR) names it.
+         */
+        DkLegalForm: {
+            /**
+             * Abbreviation
+             * @description The conventional abbreviation.
+             * @example ApS
+             */
+            abbreviation?: string | null;
+            /**
+             * Code
+             * @description Our legal-form code (`980000` plus the register's form code).
+             * @example 980080
+             */
+            code: number;
+            /**
+             * Label
+             * @description The register's Danish name.
+             * @example Anpartsselskab
+             */
+            label: string;
+            /**
+             * Label En
+             * @description The English name.
+             * @example Private limited company
+             */
+            label_en: string;
+            /**
+             * Object
+             * @description Discriminator. Always `dk_legal_form`.
+             * @default dk_legal_form
+             * @constant
+             */
+            object: "dk_legal_form";
+        };
+        /**
+         * DkRegisterBlock
+         * @description The company's facts from the Danish Central Business Register (CVR).
+         *
+         *     Present for Danish (DK) companies. Natural persons are not included.
+         *     Source: Danish Business Authority (Erhvervsstyrelsen), CVR, CC BY 4.0. Not an official extract.
+         */
+        DkRegisterBlock: {
+            /**
+             * Cvr
+             * @description The CVR number (eight digits).
+             * @example 24256790
+             */
+            cvr: string;
+            /**
+             * Data As Of
+             * @description Date of the register data these facts were read from.
+             */
+            data_as_of?: string | null;
+            /**
+             * Ended On
+             * @description Date the company ended; `null` unless it has ended.
+             */
+            ended_on?: string | null;
+            /** @description The legal form; `null` when the register states none. */
+            legal_form?: components["schemas"]["DkLegalForm"] | null;
+            /** @description The main industry; `null` when none is recorded. */
+            main_industry?: components["schemas"]["DkIndustry"] | null;
+            /**
+             * Object
+             * @description Discriminator. Always `dk_register`.
+             * @default dk_register
+             * @constant
+             */
+            object: "dk_register";
+            /**
+             * Production Units
+             * @description Number of the company's production units (P-units).
+             * @example 3
+             */
+            production_units?: number | null;
+            /**
+             * Reklamebeskyttet
+             * @description The company is protected against advertising (reklamebeskyttet, CVR-loven § 19): its contact data may not be used for direct marketing.
+             * @default false
+             */
+            reklamebeskyttet: boolean;
+            /**
+             * Reklamebeskyttet Notice
+             * @description The notice to show with the company's contact data when `reklamebeskyttet` is true.
+             */
+            reklamebeskyttet_notice?: string | null;
+            /**
+             * Secondary Names
+             * @description Current secondary names (binavne): trade names the company also uses.
+             */
+            secondary_names?: string[];
+            /**
+             * Started On
+             * @description The register's start date.
+             */
+            started_on?: string | null;
+            /**
+             * Status
+             * @description The company's status: `active`, `in_liquidation` (a solvent liquidation), `insolvent` (bankruptcy or reconstruction proceedings), `dissolution_proceedings` (compulsory dissolution under way), `dissolved`, `merged` (dissolved by a merger or division), `closed` (ceased) or `deleted`.
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "in_liquidation" | "insolvent" | "dissolution_proceedings" | "dissolved" | "merged" | "closed" | "deleted";
+            /**
+             * Tax Years
+             * @description The newest income years of the corporate tax list, newest first.
+             */
+            tax_years?: components["schemas"]["DkTaxYear"][];
+        };
+        /**
+         * DkTaxYear
+         * @description One income year of the Danish corporate tax list (Skattestyrelsen).
+         */
+        DkTaxYear: {
+            /**
+             * Admin Cvr
+             * @description The CVR number of the joint taxation's administration company.
+             */
+            admin_cvr?: string | null;
+            /**
+             * Company Type
+             * @description The company type as published: a company paying its own tax, a subsidiary in a joint taxation or the joint taxation's administration company.
+             */
+            company_type?: string | null;
+            /** @description Corporate tax (DKK). */
+            corporate_tax?: components["schemas"]["Money"] | null;
+            /** @description Deficit used against the taxable income (DKK). */
+            deficit?: components["schemas"]["Money"] | null;
+            /**
+             * Income Year
+             * @description The income year.
+             * @example 2024
+             */
+            income_year: number;
+            /**
+             * Object
+             * @description Discriminator. Always `dk_tax_year`.
+             * @default dk_tax_year
+             * @constant
+             */
+            object: "dk_tax_year";
+            /** @description Taxable income (DKK). */
+            taxable_income?: components["schemas"]["Money"] | null;
+        };
         /** DocumentsCoverage */
         DocumentsCoverage: {
             /**
@@ -3436,7 +3878,7 @@ export interface components {
              * Country
              * @enum {string}
              */
-            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
+            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
             /** Eu Id */
             eu_id?: string | null;
             /** Legal Form */
@@ -3527,6 +3969,81 @@ export interface components {
              * @description Always present. Persist and pass back even after an empty page.
              */
             next_cursor: string;
+        };
+        /**
+         * FinancialDocumentDownload
+         * @description One filed annual-accounts file plus a short-lived presigned download URL.
+         */
+        FinancialDocumentDownload: {
+            /**
+             * Attribution
+             * @description The register's licence credit to keep with the file, where its licence asks for one.
+             */
+            attribution?: string | null;
+            /**
+             * Content Type
+             * @description Media type of the file: `text/html` or `application/xhtml+xml` for German publications (Unternehmensregister, ESEF), `application/xml` or `application/pdf` for the Austrian Firmenbuch.
+             */
+            content_type: string;
+            /**
+             * Download Url
+             * @description Presigned download URL, served as an attachment named `file_name`.
+             */
+            download_url: string;
+            /**
+             * Download Url Expires At
+             * Format: date-time
+             * @description UTC timestamp at which `download_url` stops working.
+             */
+            download_url_expires_at: string;
+            /**
+             * Eu Id
+             * @description firmendata company identifier.
+             */
+            eu_id: string;
+            /**
+             * File Id
+             * @description firmendata file identifier, as in `financial_publications[].attachment.file_id`.
+             */
+            file_id: string;
+            /**
+             * File Name
+             * @description File name the download is served under, with its extension.
+             */
+            file_name: string;
+            /**
+             * File Size Bytes
+             * @description File size in bytes, when known.
+             */
+            file_size_bytes?: number | null;
+            /**
+             * Fiscal Year
+             * @description Fiscal year the statement covers.
+             */
+            fiscal_year?: number | null;
+            /**
+             * Object
+             * @description Discriminator. Always `financial_document_download`.
+             * @default financial_document_download
+             * @constant
+             */
+            object: "financial_document_download";
+            /**
+             * Published At
+             * @description Date the filing was made public, when known.
+             */
+            published_at?: string | null;
+            /**
+             * Title
+             * @description Filing title as published in the register, in its original language.
+             */
+            title: string;
+            /**
+             * Type
+             * @description Kind of financial statement filed.
+             * @enum {string}
+             */
+            type: "financial_statement_annual" | "financial_statement_consolidated" | "financial_statement_combined";
         };
         /**
          * FinancialHistoryBlock
@@ -4403,12 +4920,17 @@ export interface components {
          * InsolvencyCategory
          * @enum {string}
          */
-        InsolvencyCategory: "Abweisungen mangels Masse" | "Administration" | "Aufhebung der Nachlassstundung" | "Bestätigung des Nachlassvertrages" | "Company voluntary arrangement" | "Creditors' voluntary liquidation" | "Definitive Nachlassstundung" | "Einstellung mangels Aktiven" | "Eröffnungen" | "Konkurseröffnung" | "Konkursverfahren eröffnet" | "Moratorium" | "Nachlassvertrag mit Vermögensabtretung" | "Nichteröffnung mangels Vermögens" | "Overseas winding up" | "Provisorische Nachlassstundung" | "Receivership" | "Sanierungsverfahren eröffnet" | "Schluss des Konkursverfahrens" | "Schuldenruf" | "Sicherungsmaßnahmen" | "Widerruf des Konkurses" | "Winding-up order";
+        InsolvencyCategory: "Abweisungen mangels Masse" | "Administration" | "Apertura de la fase de liquidación" | "Aufhebung der Nachlassstundung" | "Bestätigung des Nachlassvertrages" | "Company voluntary arrangement" | "Conclusión del concurso" | "Creditors' voluntary liquidation" | "Declaración de concurso" | "Definitive Nachlassstundung" | "Einstellung mangels Aktiven" | "Eröffnungen" | "Iesniegts maksātnespējas procesa pieteikums" | "Izpildīts kreditoru prasījumu segšanas plāns" | "Izpildīts tiesiskās aizsardzības pasākumu plāns" | "Konkurs opphevet" | "Konkurs åpnet" | "Konkurseröffnung" | "Konkursverfahren eröffnet" | "Maksātnespējas process" | "Maksātnespējas process izbeigts mantas neesamības dēļ" | "Moratorium" | "Nachlassvertrag mit Vermögensabtretung" | "Nichteröffnung mangels Vermögens" | "Noslēgts izlīgums" | "Oddalenie wniosku o ogłoszenie upadłości" | "Ogłoszenie upadłości" | "Otwarcie postępowania restrukturyzacyjnego" | "Overseas winding up" | "Pabeigta bankrota procedūra" | "Pabeigta sanācija" | "Parādnieks nokārtojis saistības" | "Pasludināts maksātnespējas process" | "Povolení reorganizace" | "Process izbeigts" | "Prohlášení konkursu" | "Provisorische Nachlassstundung" | "Pāreja uz tiesiskās aizsardzības procesu" | "Receivership" | "Rekonstruksjon" | "Rekonstruksjon avsluttet" | "Sanierungsverfahren eröffnet" | "Schluss des Konkursverfahrens" | "Schuldenruf" | "Sicherungsmaßnahmen" | "Slettet etter konkurs" | "Tiesiskās aizsardzības pasākumu plāns neatbilst likumam" | "Tiesiskās aizsardzības pasākumu plāns netiek pildīts" | "Tiesiskās aizsardzības pasākumu plāns noraidīts" | "Tiesiskās aizsardzības process" | "Tiesvedības izbeigšana" | "Utenlandsk insolvensbehandling" | "Utenlandsk insolvensbehandling avsluttet" | "Widerruf des Konkurses" | "Winding-up order" | "Zahájení insolvenčního řízení" | "Zakończenie postępowania restrukturyzacyjnego" | "Zakończenie postępowania upadłościowego" | "Zamítnutí insolvenčního návrhu pro nedostatek majetku" | "Zrušení konkursu" | "bankruptcy" | "creditors_voluntary_liquidation" | "examiner_appointed" | "judicial_reorganisation" | "receiver_appointed" | "winding_up_order" | "winding_up_petition" | "Úpadek" | "Ārpustiesas tiesiskās aizsardzības process";
         /**
          * Jurisdiction
          * @enum {string}
          */
         Jurisdiction: "AD" | "AE" | "AF" | "AG" | "AI" | "AL" | "AM" | "AO" | "AQ" | "AR" | "AS" | "AT" | "AU" | "AW" | "AX" | "AZ" | "BA" | "BB" | "BD" | "BE" | "BF" | "BG" | "BH" | "BI" | "BJ" | "BL" | "BM" | "BN" | "BO" | "BQ" | "BR" | "BS" | "BT" | "BV" | "BW" | "BY" | "BZ" | "CA" | "CC" | "CD" | "CF" | "CG" | "CH" | "CI" | "CK" | "CL" | "CM" | "CN" | "CO" | "CR" | "CU" | "CV" | "CW" | "CX" | "CY" | "CZ" | "DE" | "DJ" | "DK" | "DM" | "DO" | "DZ" | "EC" | "EE" | "EG" | "EH" | "ER" | "ES" | "ET" | "FI" | "FJ" | "FK" | "FM" | "FO" | "FR" | "GA" | "GD" | "GE" | "GF" | "GG" | "GH" | "GI" | "GL" | "GM" | "GN" | "GP" | "GQ" | "GR" | "GS" | "GT" | "GU" | "GW" | "GY" | "HK" | "HM" | "HN" | "HR" | "HT" | "HU" | "ID" | "IE" | "IL" | "IM" | "IN" | "IO" | "IQ" | "IR" | "IS" | "IT" | "JE" | "JM" | "JO" | "JP" | "KE" | "KG" | "KH" | "KI" | "KM" | "KN" | "KP" | "KR" | "KW" | "KY" | "KZ" | "LA" | "LB" | "LC" | "LI" | "LK" | "LR" | "LS" | "LT" | "LU" | "LV" | "LY" | "MA" | "MC" | "MD" | "ME" | "MF" | "MG" | "MH" | "MK" | "ML" | "MM" | "MN" | "MO" | "MP" | "MQ" | "MR" | "MS" | "MT" | "MU" | "MV" | "MW" | "MX" | "MY" | "MZ" | "NA" | "NC" | "NE" | "NF" | "NG" | "NI" | "NL" | "NO" | "NP" | "NR" | "NU" | "NZ" | "OM" | "PA" | "PE" | "PF" | "PG" | "PH" | "PK" | "PL" | "PM" | "PN" | "PR" | "PS" | "PT" | "PW" | "PY" | "QA" | "RE" | "RO" | "RS" | "RU" | "RW" | "SA" | "SB" | "SC" | "SD" | "SE" | "SG" | "SH" | "SI" | "SJ" | "SK" | "SL" | "SM" | "SN" | "SO" | "SR" | "SS" | "ST" | "SV" | "SX" | "SY" | "SZ" | "TC" | "TD" | "TF" | "TG" | "TH" | "TJ" | "TK" | "TL" | "TM" | "TN" | "TO" | "TR" | "TT" | "TV" | "TW" | "TZ" | "UA" | "UG" | "UM" | "US" | "UY" | "UZ" | "VA" | "VC" | "VE" | "VG" | "VI" | "VN" | "VU" | "WF" | "WS" | "YE" | "YT" | "ZA" | "ZM" | "ZW";
+        /**
+         * LegalFormCategory
+         * @enum {string}
+         */
+        LegalFormCategory: "limited_company" | "stock_company" | "general_partnership" | "limited_partnership" | "professional_partnership" | "sole_trader" | "cooperative" | "association" | "foundation" | "public_body" | "branch" | "foreign" | "other";
         /**
          * LegalFormEntry
          * @description A change of legal form.
@@ -4534,13 +5056,13 @@ export interface components {
             self_administration: boolean;
             /**
              * Sources
-             * @description Register or official publication venue recording this event: the commercial register, Insolvenzbekanntmachungen, the Swiss Official Gazette of Commerce (SHAB), the Austrian Firmenbuch, Companies House, the Irish Companies Registration Office (CRO) or Iris Oifigiúil (`iris`), the Spanish BORME (`borme`), the Polish National Court Register (`krs`), or the Czech public register (`czvr`) and insolvency register (`cz_isir`).
+             * @description Register or official publication venue recording this event: the commercial register, Insolvenzbekanntmachungen, the Swiss Official Gazette of Commerce (SHAB), the Austrian Firmenbuch, Companies House, the Irish Companies Registration Office (CRO) or Iris Oifigiúil (`iris`), the Spanish BORME (`borme`), the Polish National Court Register (`krs`), the Czech public register (`czvr`) and insolvency register (`cz_isir`), the Belgian Crossroads Bank for Enterprises (`kbo`), the Latvian Register of Enterprises (`urlv`) or the Danish Central Business Register (`dkcvr`).
              */
-            sources?: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house" | "cro" | "iris" | "borme" | "krs" | "czvr" | "cz_isir")[];
+            sources?: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house" | "cro" | "iris" | "borme" | "krs" | "czvr" | "cz_isir" | "kbo" | "urlv" | "dkcvr" | "brreg")[];
         };
         /**
          * LeiGraphBlock
-         * @description LEI-based ownership graph: the direct parent and direct children.
+         * @description LEI-based ownership graph: the direct parent, the ultimate parent and direct children.
          */
         LeiGraphBlock: {
             /**
@@ -4568,6 +5090,8 @@ export interface components {
              * @constant
              */
             object: "lei_graph";
+            /** @description Ultimate parent in the LEI graph, when reported and not the direct parent. Its `eu_id` is set when the parent is a company in our registers, in any supported country. */
+            ultimate_parent?: components["schemas"]["LeiRelative"] | null;
         };
         /**
          * LeiRelative
@@ -4701,6 +5225,106 @@ export interface components {
             translation_source: ("original" | "human" | "machine" | "passthrough") | null;
         };
         /**
+         * LvRegisterBlock
+         * @description The company's facts from the Register of Enterprises of the Republic of Latvia.
+         *
+         *     Present for Latvian (LV) companies. Natural persons are not included.
+         *     Source: Latvijas Republikas Uzņēmumu reģistrs, open data. Not an official
+         *     extract.
+         */
+        LvRegisterBlock: {
+            /** @description The registered (else paid-up) capital in the currency filed; early entries may state Latvian lats (`LVL`). */
+            capital?: components["schemas"]["Money"] | null;
+            /**
+             * Closure
+             * @description How a deleted company ended: `liquidated` or `reorganised` (merged or divided); `null` when not stated or not deleted.
+             */
+            closure?: ("liquidated" | "reorganised") | null;
+            /**
+             * Data As Of
+             * @description Date of the register data these facts were read from.
+             */
+            data_as_of?: string | null;
+            /**
+             * Former Names
+             * @description Earlier names of the company.
+             */
+            former_names?: string[];
+            /**
+             * Latest Quarter Employees
+             * @description Average number of employees in the most recent tax quarter that states one.
+             */
+            latest_quarter_employees?: number | null;
+            /**
+             * Latest Quarter Employees As Of
+             * @description Last day of the tax quarter `latest_quarter_employees` refers to.
+             */
+            latest_quarter_employees_as_of?: string | null;
+            /**
+             * Legal Form
+             * @description The legal form as the register names it (Latvian).
+             * @example Sabiedrība ar ierobežotu atbildību
+             */
+            legal_form?: string | null;
+            /**
+             * Legal Form Code
+             * @description The register's code of the legal form.
+             * @example SIA
+             */
+            legal_form_code?: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `lv_register`.
+             * @default lv_register
+             * @constant
+             */
+            object: "lv_register";
+            /**
+             * Registered On
+             * @description Date of registration.
+             */
+            registered_on?: string | null;
+            /**
+             * Registration Number
+             * @description The registration number: eleven digits, or nine for an early entry.
+             * @example 40003032949
+             */
+            registration_number: string;
+            /**
+             * Sepa Id
+             * @description The SEPA creditor identifier the register assigns.
+             * @example LV61ZZZ40003032949
+             */
+            sepa_id?: string | null;
+            /**
+             * Status
+             * @description The register status: `active`, `inactive` (economic activity suspended), `in_liquidation`, `insolvent`, `dissolved` or `deleted` (removed from the register).
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "inactive" | "in_liquidation" | "insolvent" | "dissolved" | "deleted";
+            /**
+             * Status Since
+             * @description Date the status took effect: the deletion date, else the latest status event; `null` for an active company.
+             */
+            status_since?: string | null;
+            /**
+             * Tax Rating
+             * @description Taxpayer rating set by the Latvian tax authority: `A` good compliance with tax obligations, `B` compliance needs improvement, `C` compliance violations, `N` inactive taxpayer, `J` newly registered taxpayer.
+             */
+            tax_rating?: ("A" | "B" | "C" | "N" | "J") | null;
+            /**
+             * Tax Rating As Of
+             * @description Date the tax authority set the taxpayer rating.
+             */
+            tax_rating_as_of?: string | null;
+            /**
+             * Terminated On
+             * @description Date of removal from the register.
+             */
+            terminated_on?: string | null;
+        };
+        /**
          * Member
          * @description A management or representative member of the company as filed in the register.
          */
@@ -4790,6 +5414,147 @@ export interface components {
              * @constant
              */
             object: "name_entry";
+        };
+        /**
+         * NoRegisterBlock
+         * @description The company's facts from the Norwegian Central Coordinating Register for Legal Entities.
+         *
+         *     Present for Norwegian (NO) companies. Natural persons are not included.
+         *     Source: Brønnøysundregistrene (NLOD). Not an official extract.
+         */
+        NoRegisterBlock: {
+            /**
+             * Bankrupt
+             * @description The register records bankruptcy proceedings.
+             * @default false
+             */
+            bankrupt: boolean;
+            /**
+             * Bankrupt Since
+             * @description Date of the bankruptcy; `null` unless `bankrupt`.
+             */
+            bankrupt_since?: string | null;
+            /** @description The registered share capital, in the currency filed. */
+            capital?: components["schemas"]["Money"] | null;
+            /**
+             * Data As Of
+             * @description Date of the register data these facts were read from.
+             */
+            data_as_of?: string | null;
+            /**
+             * Deleted On
+             * @description Date the unit was deleted; `null` while registered.
+             */
+            deleted_on?: string | null;
+            /**
+             * Employees
+             * @description The register's headcount. The register publishes it from five employees up only.
+             * @example 42
+             */
+            employees?: number | null;
+            /**
+             * Employees Registered
+             * @description Whether the unit registered employees: `true` with `employees` `null` means fewer than five.
+             */
+            employees_registered?: boolean | null;
+            /**
+             * Founded On
+             * @description Date the company was founded, as the register states it.
+             */
+            founded_on?: string | null;
+            /**
+             * In Compulsory Dissolution
+             * @description The company is under compulsory liquidation or dissolution ordered by a court.
+             * @default false
+             */
+            in_compulsory_dissolution: boolean;
+            /**
+             * In Compulsory Dissolution Since
+             * @description Date of the compulsory dissolution; `null` unless `in_compulsory_dissolution`.
+             */
+            in_compulsory_dissolution_since?: string | null;
+            /**
+             * In Liquidation
+             * @description The company is being wound up (voluntary liquidation).
+             * @default false
+             */
+            in_liquidation: boolean;
+            /**
+             * In Liquidation Since
+             * @description Date of the liquidation; `null` unless `in_liquidation`.
+             */
+            in_liquidation_since?: string | null;
+            /**
+             * Last Accounts Year
+             * @description The newest year whose annual accounts the register lists as filed.
+             * @example 2025
+             */
+            last_accounts_year?: number | null;
+            /**
+             * Legal Form
+             * @description The legal form as the register names it (Norwegian).
+             * @example Allmennaksjeselskap
+             */
+            legal_form?: string | null;
+            /**
+             * Legal Form Code
+             * @description The register's code of the legal form.
+             * @example ASA
+             */
+            legal_form_code: string;
+            /**
+             * Legal Form En
+             * @description The legal form in English.
+             * @example Public limited company
+             */
+            legal_form_en?: string | null;
+            /**
+             * Memberships
+             * @description The registers the unit is currently entered in, with their dates.
+             */
+            memberships?: components["schemas"]["NoRegisterMembership"][];
+            /**
+             * Object
+             * @description Discriminator. Always `no_register`.
+             * @default no_register
+             * @constant
+             */
+            object: "no_register";
+            /**
+             * Orgnr
+             * @description The organisation number (nine digits).
+             * @example 923609016
+             */
+            orgnr: string;
+            /**
+             * Registered On
+             * @description Date the unit was entered in the register.
+             */
+            registered_on?: string | null;
+        };
+        /**
+         * NoRegisterMembership
+         * @description One register a Norwegian unit is entered in besides the Central Coordinating Register.
+         */
+        NoRegisterMembership: {
+            /**
+             * Name
+             * @description The register: `foretaksregisteret` (Register of Business Enterprises), `mva` (VAT register), `frivillighetsregisteret` (Register of Non-Profit Organisations), `stiftelsesregisteret` (Register of Foundations) or `partiregisteret` (Register of Political Parties).
+             * @enum {string}
+             */
+            name: "foretaksregisteret" | "mva" | "frivillighetsregisteret" | "stiftelsesregisteret" | "partiregisteret";
+            /**
+             * Object
+             * @description Discriminator. Always `no_register_membership`.
+             * @default no_register_membership
+             * @constant
+             */
+            object: "no_register_membership";
+            /**
+             * Since
+             * @description Date the unit was entered in it; `null` when not stated.
+             */
+            since?: string | null;
         };
         /**
          * NotificationCadence
@@ -5647,7 +6412,12 @@ export interface components {
          * Rechtsform
          * @enum {string}
          */
-        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)" | "Spółka z ograniczoną odpowiedzialnością" | "Spółka akcyjna" | "Prosta spółka akcyjna" | "Spółka komandytowa" | "Spółka komandytowo-akcyjna" | "Spółka jawna" | "Spółka partnerska" | "Spółka europejska" | "Spółdzielnia" | "Przedsiębiorstwo państwowe" | "Oddział przedsiębiorcy zagranicznego" | "Oddział zagr. zakładu ubezpieczeń" | "Oddział zagr. zakładu reasekuracji" | "Towarzystwo ubezpieczeń wzajemnych" | "Towarzystwo reasekuracji wzajemnej" | "Instytut badawczy" | "Europejskie zgrupowanie (EZIG)" | "Fundacja" | "Stowarzyszenie" | "Związek stowarzyszeń" | "Związek zawodowy" | "Organizacja pracodawców" | "Izba gospodarcza" | "Cech lub izba rzemieślnicza" | "Samorząd gospodarczy" | "Samorząd zawodowy" | "Stowarzyszenie kultury fizycznej" | "Klub sportowy" | "Związek sportowy" | "Samodzielny publiczny ZOZ" | "Kółko rolnicze" | "Organizacja rolników" | "Inna forma (PL)" | "Společnost s ručením omezeným" | "Akciová společnost" | "Veřejná obchodní společnost" | "Komanditní společnost" | "Evropská společnost" | "Družstvo" | "Evropská družstevní společnost" | "Evropské hospodářské zájmové sdružení" | "Odštěpný závod zahr. právnické osoby" | "Odštěpný závod" | "Státní podnik" | "Národní podnik" | "Společný podnik" | "Příspěvková organizace" | "Zdravotní pojišťovna" | "Komoditní burza" | "Garanční fond obchodníků s CP" | "Státní fond ze zákona" | "Správa železnic, státní organizace" | "Česká tisková kancelář" | "Právnická osoba zřízená zvl. zákonem" | "Obec" | "Samostatná drobná provozovna" | "Podnik sdružení" | "Podnik politické strany" | "Spolek" | "Pobočný spolek" | "Zahraniční pobočný spolek" | "Občanské sdružení" | "Společenství vlastníků jednotek" | "Nadace" | "Nadační fond" | "Organizační složka zahr. nadace" | "Org. složka zahr. nadačního fondu" | "Ústav" | "Obecně prospěšná společnost" | "Svěřenský fond" | "Zahraniční svěřenský fond" | "Odborová organizace" | "Mezinárodní odborová organizace" | "Pobočná odborová organizace" | "Organizace zaměstnavatelů" | "Komora (hospodářská, agrární)" | "Zájmové sdružení právnických osob" | "Zájmové sdružení PO (zapsané v OR)" | "Zájmové sdružení" | "Mezinárodní nevládní organizace" | "Org. jednotka mez. nevládní organizace" | "Zvláštní org. pro zastoupení zájmů ČR" | "Jiná forma (CZ)";
+        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)" | "Spółka z ograniczoną odpowiedzialnością" | "Spółka akcyjna" | "Prosta spółka akcyjna" | "Spółka komandytowa" | "Spółka komandytowo-akcyjna" | "Spółka jawna" | "Spółka partnerska" | "Spółka europejska" | "Spółdzielnia" | "Przedsiębiorstwo państwowe" | "Oddział przedsiębiorcy zagranicznego" | "Oddział zagr. zakładu ubezpieczeń" | "Oddział zagr. zakładu reasekuracji" | "Towarzystwo ubezpieczeń wzajemnych" | "Towarzystwo reasekuracji wzajemnej" | "Instytut badawczy" | "Europejskie zgrupowanie (EZIG)" | "Fundacja" | "Stowarzyszenie" | "Związek stowarzyszeń" | "Związek zawodowy" | "Organizacja pracodawców" | "Izba gospodarcza" | "Cech lub izba rzemieślnicza" | "Samorząd gospodarczy" | "Samorząd zawodowy" | "Stowarzyszenie kultury fizycznej" | "Klub sportowy" | "Związek sportowy" | "Samodzielny publiczny ZOZ" | "Kółko rolnicze" | "Organizacja rolników" | "Inna forma (PL)" | "Společnost s ručením omezeným" | "Akciová společnost" | "Veřejná obchodní společnost" | "Komanditní společnost" | "Evropská společnost" | "Družstvo" | "Evropská družstevní společnost" | "Evropské hospodářské zájmové sdružení" | "Odštěpný závod zahr. právnické osoby" | "Odštěpný závod" | "Státní podnik" | "Národní podnik" | "Společný podnik" | "Příspěvková organizace" | "Zdravotní pojišťovna" | "Komoditní burza" | "Garanční fond obchodníků s CP" | "Státní fond ze zákona" | "Správa železnic, státní organizace" | "Česká tisková kancelář" | "Právnická osoba zřízená zvl. zákonem" | "Obec" | "Samostatná drobná provozovna" | "Podnik sdružení" | "Podnik politické strany" | "Spolek" | "Pobočný spolek" | "Zahraniční pobočný spolek" | "Občanské sdružení" | "Společenství vlastníků jednotek" | "Nadace" | "Nadační fond" | "Organizační složka zahr. nadace" | "Org. složka zahr. nadačního fondu" | "Ústav" | "Obecně prospěšná společnost" | "Svěřenský fond" | "Zahraniční svěřenský fond" | "Odborová organizace" | "Mezinárodní odborová organizace" | "Pobočná odborová organizace" | "Organizace zaměstnavatelů" | "Komora (hospodářská, agrární)" | "Zájmové sdružení právnických osob" | "Zájmové sdružení PO (zapsané v OR)" | "Zájmové sdružení" | "Mezinárodní nevládní organizace" | "Org. jednotka mez. nevládní organizace" | "Zvláštní org. pro zastoupení zájmů ČR" | "Jiná forma (CZ)" | "SCE (BE)" | "OFP (BE)" | "CVOA / SCRI (BE)" | "CVBA / SCRL (BE)" | "VOF / SNC (BE)" | "Comm.V / SCS (BE)" | "Comm.VA / SCA (BE)" | "NV / SA (BE)" | "BVBA / SPRL (BE)" | "VZW / ASBL (BE)" | "Ziekenfonds / Mutualité (BE)" | "B. Ver. / UP (BE)" | "OVV / AAM (BE)" | "IWO BR / OSI DB (BE)" | "Foreign private association (BE)" | "LV / S. Agr. (BE)" | "PS / FP (BE)" | "SE (BE)" | "IZW / ISBL (BE)" | "SON / FUP (BE)" | "Foreign entity (BE)" | "Other private legal person (BE)" | "ESV / GIE (BE)" | "EESV / GEIE (BE)" | "VME / ACP (BE)" | "CVOA CD / SCRI CP (BE)" | "CVBA PR / SCRL DPU (BE)" | "NV PR / SA DPU (BE)" | "VZW PR / ASBL DPU (BE)" | "OVV PR / SAM DPU (BE)" | "Public institution (BE)" | "IVZW / AISBL (BE)" | "Pawnshop (BE)" | "Polders and water boards (BE)" | "Other legal form (BE)" | "Foreign public body (BE)" | "Company in formation (BE)" | "BV CVOA / SC SCRI (BE)" | "BV CVBA / SC SCRL (BE)" | "BV VOF / SC SNC (BE)" | "BV GCV / SC SCS (BE)" | "BV CVA / SC SCA (BE)" | "BV NV / SC SA (BE)" | "BV BVBA / SC SPRL (BE)" | "European political party (BE)" | "European political foundation (BE)" | "Federal public service (BE)" | "Federal public planning service (BE)" | "Other federal services (BE)" | "Flemish authorities (BE)" | "Walloon region authorities (BE)" | "IVZW PR / AISBL DPU (BE)" | "Brussels-Capital region authorities (BE)" | "French community authorities (BE)" | "German-speaking Community (BE)" | "Provincial authorities (BE)" | "Registered via the ONSSAPL (BE)" | "Cities and municipalities (BE)" | "Pubic social action centre (BE)" | "Local police (BE)" | "Intercommunal (BE)" | "Project association (BE)" | "Service provider association (BE)" | "Representative association (BE)" | "Autonomous municipal company (BE)" | "Autonomous provincial company (BE)" | "CPAS / OCMW Association (BE)" | "Prezone (BE)" | "Hulpverleningszone (BE)" | "CVOA SO / SCRI FS (BE)" | "CVBA SO / SCRL FS (BE)" | "VOF SO / SNC FS (BE)" | "GCW SO / SCS FS (BE)" | "CVA SO / SCA FS (BE)" | "NV SO / SA FS (BE)" | "BVBA SO / SPRL FS (BE)" | "ESV SO / GIE FS (BE)" | "BV / SRL (BE)" | "CommV / SComm (BE)" | "BV PR / SRL DPU (BE)" | "CommV PR / ScommDPU (BE)" | "Other social-purpose public body (BE)" | "Maatschap / SDC (BE)" | "CV / SC (BE)" | "CV PR / SC DPU (BE)" | "Entity without legal personality (BE)" | "Sabiedrība ar ierobežotu atbildību" | "Akciju sabiedrība" | "Eiropas komercsabiedrība" | "Pilnsabiedrība" | "Komandītsabiedrība" | "Kooperatīvā sabiedrība" | "Kooperatīvo biedrību savienība" | "Kooperatīvo biedrību uzņēmums" | "Kooperatīvo biedrību savienības uzņēmums" | "Ārvalsts komersanta filiāle" | "Filiāle" | "Ārvalsts komersanta pārstāvniecība" | "Ārvalsts organizācijas pārstāvniecība" | "Eiropas ekonomisko interešu grupa" | "Biedrība" | "Nodibinājums" | "Arodbiedrība" | "Arodbiedrības patstāvīgā vienība" | "Arodbiedrību apvienība" | "Draudze" | "Baznīca" | "Katoļu baznīcas publisko tiesību persona" | "Diecēze" | "Klosteris" | "Misija" | "Iestāde" | "Nodaļa" | "Savienība" | "Reliģiskas organizācijas uzņēmums" | "Politiskā partija" | "Politisko partiju apvienība" | "Politiska organizācija (partija)" | "Šķīrējtiesa" | "Valsts uzņēmums" | "Pašvaldības uzņēmums" | "Paju sabiedrība" | "Līgumsabiedrība ar pilnu atbildību" | "Sabiedrība ar papildu atbildību" | "Uzņēmējsabiedrības uzņēmums" | "Sabiedriskās organizācijas uzņēmums" | "Sabiedriskā organizācija" | "Vēsturiska forma SPO" | "Vēsturiska forma ASF" | "Vēsturiska forma KOR" | "Vēsturiska forma SAA" | "Vēsturiska forma SPA" | "Vēsturiska forma PRO" | "Cita forma (LV)" | "Interessentskab" | "Kommanditselskab" | "Medarbejderinvesteringsselskab" | "Partrederi" | "Aktieselskab" | "Kommanditaktieselskab/Partnerselskab" | "Anpartsselskab" | "Iværksætterselskab" | "Fonde og andre selvejende institutioner" | "Trust" | "Erhvervsdrivende fond" | "Forening" | "Frivillig forening" | "Andelsselskab (-forening)" | "Andelsselskab med begrænset ansvar" | "Forening/selskab med begrænset ansvar" | "Selskab med begrænset ansvar" | "Forening med begrænset ansvar" | "Europæisk økonomisk firmagruppe" | "Filial af udenlandsk aktieselskab" | "Filial af udenlandsk anpartsselskab" | "Filial af udl. virksomhed m.b.a." | "SCE-selskab" | "Filial af udenlandsk SCE-selskab" | "Filial af anden udenlandsk virksomhed" | "Anden udenlandsk virksomhed" | "Fast forretningssted af EØFG" | "Statslig administrativ enhed" | "Selvstændig offentlig virksomhed" | "Amtskommune" | "Region" | "Primærkommune" | "Folkekirkelige institutioner" | "Enhed under oprettelse" | "Øvrige virksomhedsformer" | "Særlig finansiel virksomhed" | "SE-selskab" | "Filial af SE-selskab" | "Grønlandsk afdeling af udl. virksomhed" | "Anden form (DK)" | "Aksjeselskap" | "Allmennaksjeselskap" | "Europeisk selskap" | "Ansvarlig selskap med solidarisk ansvar" | "Ansvarlig selskap med delt ansvar" | "Kommandittselskap" | "Samvirkeforetak" | "Selskap med begrenset ansvar" | "Boligbyggelag" | "Borettslag" | "Gjensidig forsikringsselskap" | "Sparebank" | "Pensjonskasse" | "Verdipapirfond" | "Stiftelse" | "Forening/lag/innretning" | "Organisasjonsledd" | "Den norske kirke" | "Eierseksjonssameie" | "Tingsrettslig sameie" | "Annen juridisk person" | "Annet foretak ifølge særskilt lov" | "Europeisk økonomisk foretaksgruppe" | "Norskregistrert utenlandsk foretak" | "Utenlandsk enhet" | "Staten" | "Fylkeskommune" | "Kommune" | "Statsforetak" | "Kommunalt foretak" | "Fylkeskommunalt foretak" | "Interkommunalt selskap" | "Administrativ enhet - offentlig sektor";
+        /**
+         * RegionCode
+         * @enum {string}
+         */
+        RegionCode: "DE-BW" | "DE-BY" | "DE-BE" | "DE-BB" | "DE-HB" | "DE-HH" | "DE-HE" | "DE-MV" | "DE-NI" | "DE-NW" | "DE-RP" | "DE-SL" | "DE-SN" | "DE-ST" | "DE-SH" | "DE-TH" | "CH-AG" | "CH-AI" | "CH-AR" | "CH-BE" | "CH-BL" | "CH-BS" | "CH-FR" | "CH-GE" | "CH-GL" | "CH-GR" | "CH-JU" | "CH-LU" | "CH-NE" | "CH-NW" | "CH-OW" | "CH-SG" | "CH-SH" | "CH-SO" | "CH-SZ" | "CH-TG" | "CH-TI" | "CH-UR" | "CH-VD" | "CH-VS" | "CH-ZG" | "CH-ZH" | "AT-1" | "AT-2" | "AT-3" | "AT-4" | "AT-5" | "AT-6" | "AT-7" | "AT-8" | "AT-9" | "GB-E12000001" | "GB-E12000002" | "GB-E12000003" | "GB-E12000004" | "GB-E12000005" | "GB-E12000006" | "GB-E12000007" | "GB-E12000008" | "GB-E12000009" | "GB-W92000004" | "GB-S92000003" | "GB-N92000002" | "IE-CW" | "IE-CN" | "IE-CE" | "IE-CO" | "IE-DL" | "IE-D" | "IE-G" | "IE-KY" | "IE-KE" | "IE-KK" | "IE-LS" | "IE-LM" | "IE-LK" | "IE-LD" | "IE-LH" | "IE-MO" | "IE-MH" | "IE-MN" | "IE-OY" | "IE-RN" | "IE-SO" | "IE-TA" | "IE-WD" | "IE-WH" | "IE-WX" | "IE-WW" | "ES-A" | "ES-AB" | "ES-AL" | "ES-O" | "ES-AV" | "ES-B" | "ES-BA" | "ES-BI" | "ES-BU" | "ES-C" | "ES-CA" | "ES-CC" | "ES-CE" | "ES-CO" | "ES-CR" | "ES-CS" | "ES-CU" | "ES-GC" | "ES-GI" | "ES-GR" | "ES-GU" | "ES-H" | "ES-HU" | "ES-PM" | "ES-J" | "ES-L" | "ES-LE" | "ES-LO" | "ES-LU" | "ES-M" | "ES-MA" | "ES-ML" | "ES-MU" | "ES-NA" | "ES-OR" | "ES-P" | "ES-PO" | "ES-S" | "ES-SA" | "ES-SE" | "ES-SG" | "ES-SO" | "ES-SS" | "ES-T" | "ES-TE" | "ES-TF" | "ES-TO" | "ES-V" | "ES-VA" | "ES-VI" | "ES-Z" | "ES-ZA" | "PL-02" | "PL-04" | "PL-06" | "PL-08" | "PL-10" | "PL-12" | "PL-14" | "PL-16" | "PL-18" | "PL-20" | "PL-22" | "PL-24" | "PL-26" | "PL-28" | "PL-30" | "PL-32" | "CZ-10" | "CZ-20" | "CZ-31" | "CZ-32" | "CZ-41" | "CZ-42" | "CZ-51" | "CZ-52" | "CZ-53" | "CZ-63" | "CZ-64" | "CZ-71" | "CZ-72" | "CZ-80" | "BE-VAN" | "BE-VBR" | "BE-VWV" | "BE-VOV" | "BE-VLI" | "BE-WBR" | "BE-WHT" | "BE-WLG" | "BE-WLX" | "BE-WNA" | "BE-BRU" | "LV-RIX" | "LV-DGV" | "LV-JEL" | "LV-JUR" | "LV-LPX" | "LV-REZ" | "LV-VEN" | "LV-002" | "LV-007" | "LV-111" | "LV-011" | "LV-015" | "LV-016" | "LV-022" | "LV-112" | "LV-026" | "LV-033" | "LV-041" | "LV-042" | "LV-047" | "LV-050" | "LV-052" | "LV-054" | "LV-056" | "LV-058" | "LV-059" | "LV-062" | "LV-067" | "LV-068" | "LV-073" | "LV-077" | "LV-080" | "LV-087" | "LV-088" | "LV-089" | "LV-091" | "LV-094" | "LV-097" | "LV-099" | "LV-101" | "LV-113" | "LV-106" | "DK-81" | "DK-82" | "DK-83" | "DK-84" | "DK-85" | "NO-03" | "NO-11" | "NO-15" | "NO-18" | "NO-21" | "NO-22" | "NO-31" | "NO-32" | "NO-33" | "NO-34" | "NO-39" | "NO-40" | "NO-42" | "NO-46" | "NO-50" | "NO-55" | "NO-56";
         /**
          * RegisterCourt
          * @enum {string}
@@ -5683,7 +6453,7 @@ export interface components {
          * RegisterType
          * @enum {string}
          */
-        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM" | "PL-KRS" | "CZ-VR";
+        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM" | "PL-KRS" | "CZ-VR" | "BE-KBO" | "LV-UR" | "DK-CVR" | "NO-ENH";
         /**
          * RelatedCompany
          * @description Reference to a related company (parent or subsidiary).
@@ -5783,10 +6553,10 @@ export interface components {
             company_number?: string | null;
             /**
              * Country Code
-             * @description Country of the register the company is entered in: `DE` for the German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister), `CH` for the Swiss commercial register, `AT` for the Austrian Firmenbuch, `GB` for the UK Companies House register.
+             * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
             /**
              * Cpv Award Codes
              * @description CPV (Common Procurement Vocabulary) codes from public-procurement awards.
@@ -5835,11 +6605,10 @@ export interface components {
             legal_name: string;
             /**
              * Legal Status
-             * @description Company lifecycle status according to register entries and insolvency notices. `inactive` means the register shows the company as closed or dormant without a deletion. The company can be reopened. Same vocabulary as `CompanyDetail.legal_status` and the `legal_status` search filter.
+             * @description Company lifecycle status according to register entries and insolvency notices. `inactive` means the register shows the company as closed or dormant without a deletion. The company can be reopened. Same vocabulary as `CompanyDetail.legal_status` and the `legal_status` search filter. `null` only on a company appended by `fetch_realtime` whose status is not known yet.
              * @default active
-             * @enum {string}
              */
-            legal_status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "inactive" | "deleted";
+            legal_status: ("active" | "in_liquidation" | "insolvent" | "dissolved" | "inactive" | "deleted") | null;
             /**
              * Object
              * @description Discriminator. Always `search_hit`.
@@ -6807,10 +7576,10 @@ export interface components {
          *
          *     | Value | What it tracks |
          *     |---|---|
-         *     | `details` | Current company snapshot — identity, registered address, current board, share capital, and lifecycle status. The webhook body's `data.links.company_detail` resolves to `GET /v1/companies/{eu_id}` for the full parsed JSON. Available for German (DE), Austrian (AT), Swiss (CH) and UK (GB) companies. DE fires on a newer Handelsregister entry, AT/CH on a newer last register entry in the register data firmendata keeps current, GB on a newer Companies House filing of any category. |
-         *     | `history` | Chronological register history — every recorded change to company name (firma), seat (Sitz), capital, board, business purpose, etc. The webhook body's `data.links.company_history` resolves to `GET /v1/companies/{eu_id}/history` for the full parsed timeline. Available for every Handelsregister-registered company. For Austrian (AT), Swiss (CH) and UK (GB) companies the history is the legal-status timeline only (insolvency, liquidation, dissolution), and the subscription fires on a new legal-status event. |
-         *     | `shareholders` | Cap table — primarily from the **Liste der Gesellschafter** (list of shareholders), filed by GmbH and UG (haftungsbeschränkt). **Auto-fallback to Musterprotokoll:** companies founded via the simplified procedure under §2 Abs. 1a GmbHG do not file a separate Liste — their **Musterprotokoll** (model protocol) names the founders and their share allocations directly. firmendata handles this transparently: when no Liste has been filed, the `shareholders` subscription derives the cap table from the Musterprotokoll instead. So `shareholders` is the right subscription for cap-table updates regardless of which document the company filed. The webhook body links to `GET /v1/companies/{eu_id}/shareholders` for the parsed cap table. Also available for Swiss (CH) GmbH / Sàrl / Sagl companies, whose cap table is replayed from Swiss Official Gazette of Commerce publications (fires on a newer replayed publication). Not available for AT or GB (UK owners: `ubo`). |
-         *     | `ubo` | Beneficial owners (**wirtschaftlich Berechtigte**) — natural persons who ultimately own or control the company, derived by walking the Gesellschafter graph. Each dispatch refreshes the cap-table document for **every** German GmbH/UG in the ownership chain (root and parents), not just the root, and fires when **any** chain member's Liste der Gesellschafter (or Musterprotokoll fallback) gets a newer publish date. The webhook body carries the full UBO report (graph, `beneficial_owners`, `potential_beneficial_owners`, `coverage` with `reason`) plus a per-node `chain` breakdown (`eu_id`, `depth`, refresh `status`, latest `publish_date`).  `coverage.status="partial"` means one or more unresolved branches carry effective share above 25 % at the root and could hide a UBO — `potential_beneficial_owners` lists those entities (foreign holdings, unlisted parents, depth-capped branches) with their summed effective share so KYC consumers can decide whether to escalate. `coverage.status="available"` with `has_unresolved_branches=true` means unresolved branches exist but are immaterial (combined share below the threshold or isolated by sub-threshold control links).  Transient per-node failures (e.g. `documents_temporarily_unavailable`, `platform_unavailable`) delay notification until the next successful check; the next cadence retries. Other per-node outcomes (e.g. `file_unavailable`, `skipped_not_applicable` for non-GmbH chain members) are surfaced in the chain breakdown but do **not** block delivery — the rest of the chain still ships.  **UK (GB) companies:** the owners are the persons with significant control (PSC). Each dispatch re-reads the company from Companies House and fires on a newer PSC notification, cessation or change anywhere in the UK ownership chain; the body carries the UBO report and `max_publish_date` (no `chain` breakdown). Not available for AT or CH. |
+         *     | `details` | Current company snapshot — identity, registered address, current board, share capital, and lifecycle status. The webhook body's `data.links.company_detail` resolves to `GET /v1/companies/{eu_id}` for the full parsed JSON. Available for companies of every country. DE fires on a newer Handelsregister entry, GB on a newer Companies House filing of any category, every other country on a newer last register entry in the register data firmendata keeps current. |
+         *     | `history` | Chronological register history — every recorded change to company name (firma), seat (Sitz), capital, board, business purpose, etc. The webhook body's `data.links.company_history` resolves to `GET /v1/companies/{eu_id}/history` for the full parsed timeline. Available for companies of every country. Outside Germany the history is the legal-status timeline only (insolvency, liquidation, dissolution), and the subscription fires on a new legal-status event. |
+         *     | `shareholders` | Cap table — primarily from the **Liste der Gesellschafter** (list of shareholders), filed by GmbH and UG (haftungsbeschränkt). **Auto-fallback to Musterprotokoll:** companies founded via the simplified procedure under §2 Abs. 1a GmbHG do not file a separate Liste — their **Musterprotokoll** (model protocol) names the founders and their share allocations directly. firmendata handles this transparently: when no Liste has been filed, the `shareholders` subscription derives the cap table from the Musterprotokoll instead. So `shareholders` is the right subscription for cap-table updates regardless of which document the company filed. The webhook body links to `GET /v1/companies/{eu_id}/shareholders` for the parsed cap table. Also available for Swiss (CH) GmbH / Sàrl / Sagl companies, whose cap table is replayed from Swiss Official Gazette of Commerce publications (fires on a newer replayed publication). Not available for other countries (UK owners: `ubo`). |
+         *     | `ubo` | Beneficial owners (**wirtschaftlich Berechtigte**) — natural persons who ultimately own or control the company, derived by walking the Gesellschafter graph. Each dispatch refreshes the cap-table document for **every** German GmbH/UG in the ownership chain (root and parents), not just the root, and fires when **any** chain member's Liste der Gesellschafter (or Musterprotokoll fallback) gets a newer publish date. The webhook body carries the full UBO report (graph, `beneficial_owners`, `potential_beneficial_owners`, `coverage` with `reason`) plus a per-node `chain` breakdown (`eu_id`, `depth`, refresh `status`, latest `publish_date`).  `coverage.status="partial"` means one or more unresolved branches carry effective share above 25 % at the root and could hide a UBO — `potential_beneficial_owners` lists those entities (foreign holdings, unlisted parents, depth-capped branches) with their summed effective share so KYC consumers can decide whether to escalate. `coverage.status="available"` with `has_unresolved_branches=true` means unresolved branches exist but are immaterial (combined share below the threshold or isolated by sub-threshold control links).  Transient per-node failures (e.g. `documents_temporarily_unavailable`, `platform_unavailable`) delay notification until the next successful check; the next cadence retries. Other per-node outcomes (e.g. `file_unavailable`, `skipped_not_applicable` for non-GmbH chain members) are surfaced in the chain breakdown but do **not** block delivery — the rest of the chain still ships.  **UK (GB) companies:** the owners are the persons with significant control (PSC). Each dispatch re-reads the company from Companies House and fires on a newer PSC notification, cessation or change anywhere in the UK ownership chain; the body carries the UBO report and `max_publish_date` (no `chain` breakdown). Not available for other countries. |
          *     | `doc_articles_of_association` | **Articles of association** document — Germany's constitutional company document, called **Gesellschaftsvertrag** (GmbH, KG, OHG, GbR), **Satzung** (AG, KGaA, eG, Verein), or **Statut** (some specific forms) depending on legal form. Each is the constitutional document for its legal form.  Webhook body's `data.download.url` is a 7-day presigned URL to the PDF — the customer can fetch the file directly without a follow-up API call. After the URL expires, `GET /v1/companies/{eu_id}/documents/download?file_type=articles_of_association` mints a fresh one.  **Not all companies have one.** Companies founded via the simplified procedure under §2 Abs. 1a GmbHG file a **Musterprotokoll** in its place — subscribe to `doc_model_protocol` for those. |
          *     | `doc_company_registration` | **Initial company registration filing (Anmeldung zur Eintragung)** — the notarial document submitted to register the company. Webhook body carries a 7-day presigned download URL (`data.download.url`). Available for any newly-registered company; fires when a new Anmeldung is filed. |
          *     | `doc_model_protocol` | **Model protocol document (Musterprotokoll)** — the simplified notarial founding deed for small GmbH and UG (haftungsbeschränkt) companies under §2 Abs. 1a GmbHG. Legally substitutes for **both** the Articles of Association and the Liste der Gesellschafter for these companies. The Musterprotokoll itself names the founders, their share allocations, and the basic company terms in a single document.  Webhook body carries a 7-day presigned download URL (`data.download.url`). Only companies founded via the simplified procedure have one; for everyone else this subscription reports `scrape_failed_file_not_found`. For **cap-table changes** — regardless of which document was filed — subscribe to `shareholders` instead (it auto-falls-back to the Musterprotokoll when no Liste has been filed). |
@@ -7341,7 +8110,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    get_credit_balance_v1_account_credits_get: {
+    getCreditBalance: {
         parameters: {
             query?: never;
             header?: never;
@@ -7438,8 +8207,8 @@ export interface operations {
                 q: string;
                 /** @description Maximum number of suggestions to return. Hard upper bound is 25. */
                 limit?: number;
-                /** @description Restrict all suggestions to one country's company register, as an ISO 3166-1 alpha-2 code from the list of allowed values. Case-insensitive; omitted searches all countries. */
-                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ") | null;
+                /** @description Restrict all suggestions to one country's company register, as an ISO 3166-1 alpha-2 code from the list of allowed values. Case-insensitive, and country names are accepted as in `/companies/search`; omitted searches all countries. */
+                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO") | null;
                 /** @description When `true`, search the German company registers live for the keyword and include any companies not yet known to firmendata, so newly founded companies appear in the suggestions of this same response. Not run when `country` is set to a country other than DE. Adds upstream latency (typically a few seconds) and a higher credit cost. Refresh failures never fail the request — `freshness.realtime_fetching_status` reports the outcome and the local suggestions are returned regardless. */
                 fetch_realtime?: boolean;
             };
@@ -7626,7 +8395,7 @@ export interface operations {
                 wz_2025_code?: string[] | null;
                 /** @description High-level firmendata industry category. Expands server-side to WZ 2025 divisions. Multi-valued, OR-merged with `wz_2025_code`. */
                 industry_slug?: components["schemas"]["IndustrySlug"][] | null;
-                /** @description German, Swiss, Austrian or UK legal form (see the `Rechtsform` enum, including `Ltd (UK)` and `LLP (UK)`). Multi-valued. Common abbreviations and the long forms are accepted too (`eK`, `UG (haftungsbeschränkt)`, `GmbH & Co KG`). */
+                /** @description Legal form of any country `country` accepts (see the `Rechtsform` enum; a form shared by name across countries carries its country, e.g. `GmbH (AT)`). Combine with `country` to stay in one register. Multi-valued. Common abbreviations and the long forms are accepted too (`eK`, `UG (haftungsbeschränkt)`, `GmbH & Co KG`). */
                 rechtsform?: components["schemas"]["Rechtsform"][] | null;
                 /** @description Name of an associated person — current or historical board member, shareholder or partner. Combines with the other filters, which narrow the companies that person is linked to. */
                 person_name?: string | null;
@@ -7679,7 +8448,7 @@ export interface operations {
                 has_website?: boolean | null;
                 /** @description Restrict to companies with (`true`) or without (`false`) a known email. */
                 has_email?: boolean | null;
-                /** @description Also search the German registers live for `q` / `company_name` (one is required with this flag) and append any companies not yet known to us, carrying identity and seat only. First page only. Adds a few seconds of latency and costs more credits; refresh failures never fail the request — check `freshness.realtime_fetching_status`. */
+                /** @description Also search the German registers live for `q` / `company_name` (one is required with this flag) and append any companies not yet known to us, carrying identity and seat only (`legal_status` `null`). They are appended only when no filter other than `q`, `company_name` and `country` is set. First page only. Adds a few seconds of latency and costs more credits; refresh failures never fail the request — check `freshness.realtime_fetching_status`. */
                 fetch_realtime?: boolean;
                 /**
                  * @description Companies appearing in EU public-procurement notices (TED), in the selected role. Multi-valued.
@@ -7710,6 +8479,10 @@ export interface operations {
                  *     Only UK (`GB`) companies incorporated outside the UK carry a home jurisdiction, so any value restricts the result to them. A company whose stated origin names no single current country (the Channel Islands as a whole, the Soviet Union) matches no value. Country names are accepted as well as codes.
                  */
                 jurisdiction?: components["schemas"]["Jurisdiction"][] | null;
+                /** @description Region of the company, in any country, by its key: ISO 3166-2 (`DE-BY` Bayern, `AT-9` Wien, `CH-ZH` Zürich, `CZ-10` Praha, `ES-M` Madrid, `PL-14` Mazowieckie, `BE-VAN` Antwerpen) or, for the UK, the ONS region code (`GB-E12000007` London). Multi-valued; OR-merged with `bundesland`, `canton` and `city` into one location filter. With `country` set, every region must lie in that country (else `422`). */
+                region?: components["schemas"]["RegionCode"][] | null;
+                /** @description Cross-country legal form category: `limited_company` selects GmbH, UG, Ltd, s.r.o., sp. z o.o. and every other limited company, each by its own legal form. Multi-valued (OR). With `rechtsform` the two must overlap and only the forms in both are searched; with `country` the category must exist there (else `422`). */
+                legal_form_category?: components["schemas"]["LegalFormCategory"][] | null;
             };
             header?: never;
             path?: never;
@@ -7858,7 +8631,7 @@ export interface operations {
     getCompanyDetail: {
         parameters: {
             query?: {
-                /** @description Affects German (DE) and UK (GB) companies; ignored for Swiss (CH) and Austrian (AT) companies, with no realtime surcharge. When `true`, refresh the company's register snapshot from the German registries, or from Companies House for a UK (GB) company, before building the response, so the underlying data is as fresh as possible. Adds upstream latency (typically several seconds). Refresh failures do not fail the request — the most recent available data is returned instead. The chronological register history is refreshed by `/v1/companies/{eu_id}/history` instead — this endpoint does not refresh it. */
+                /** @description Affects German (DE) and UK (GB) companies; companies of every other country ignore it, with no realtime surcharge. When `true`, refresh the company's register snapshot from the German registries, or from Companies House for a UK (GB) company, before building the response, so the underlying data is as fresh as possible. Adds upstream latency (typically several seconds). Refresh failures do not fail the request — the most recent available data is returned instead. The chronological register history is refreshed by `/v1/companies/{eu_id}/history` instead — this endpoint does not refresh it. */
                 fetch_realtime?: boolean;
             };
             header?: never;
@@ -8181,7 +8954,7 @@ export interface operations {
                 file_id?: string | null;
                 /** @description Specific document version from the live document list. Cannot be combined with `file_id` or `fetch_realtime=true`. */
                 document_id?: string | null;
-                /** @description Only affects German (DE) companies; ignored for Swiss (CH), Austrian (AT) and UK (GB) companies, with no realtime surcharge. When `true`, fetch the requested `file_type` from the German registries before resolving the file, so the presigned URL points at the freshest version. Adds upstream latency (typically several seconds). Failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
+                /** @description Register documents exist for German (DE) companies only; a company of any other country answers `404` with or without this flag. When `true`, fetch the requested `file_type` from the German registries before resolving the file, so the presigned URL points at the freshest version. Adds upstream latency (typically several seconds). Failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
                 fetch_realtime?: boolean;
             };
             header?: never;
@@ -8511,10 +9284,169 @@ export interface operations {
             };
         };
     };
+    downloadFinancialDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description firmendata company identifier. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                eu_id: string;
+                /** @description The filing's `attachment.file_id` from `financial_publications[]`. */
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File metadata plus a 1-day presigned download URL. */
+            200: {
+                headers: {
+                    /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
+                    "X-Credits-Charged"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialDocumentDownload"];
+                };
+            };
+            /** @description Missing, invalid, revoked, or expired bearer token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
+                     *       "instance": "/v1/companies/DEF1103R.HRB279792B",
+                     *       "message": "A valid `Authorization: Bearer <token>` header is required.",
+                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "status": 401,
+                     *       "title": "Authentication required.",
+                     *       "type": "https://api.firmendata.com/problems/unauthenticated"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not enough credits for this call; top up or upgrade your plan */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The requested resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "No company with id DEF1103R.HRB999999B.",
+                     *       "instance": "/v1/companies/DEF1103R.HRB999999B",
+                     *       "message": "No company with id DEF1103R.HRB999999B.",
+                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "status": 404,
+                     *       "title": "Resource not found.",
+                     *       "type": "https://api.firmendata.com/problems/not-found"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request conflicts with the current resource state (e.g. duplicate subscription or ambiguous company id). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request validation failed; see `errors[]` for per-field details. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "limit: Input should be less than or equal to 50",
+                     *       "errors": [
+                     *         {
+                     *           "message": "Input should be less than or equal to 50",
+                     *           "param": "limit"
+                     *         }
+                     *       ],
+                     *       "instance": "/v1/companies/search",
+                     *       "message": "limit: Input should be less than or equal to 50",
+                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "status": 422,
+                     *       "title": "Request validation failed.",
+                     *       "type": "https://api.firmendata.com/problems/validation-error"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limit exceeded. Rejected requests do not consume the limit or any credits. Honour `Retry-After` (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Numeric limit of the tighter window currently applying. */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in that window (0 on 429). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets. */
+                    "RateLimit-Reset"?: number;
+                    /** @description Seconds to wait before the next request will succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
+                     *       "instance": "/v1/companies/autocomplete",
+                     *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
+                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "status": 429,
+                     *       "title": "Too many requests.",
+                     *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
+                     *       "instance": "/v1/companies/DEF1103R.HRB279792B",
+                     *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
+                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "status": 500,
+                     *       "title": "Internal server error.",
+                     *       "type": "https://api.firmendata.com/problems/server-error"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getCompanyHistory: {
         parameters: {
             query?: {
-                /** @description Affects German (DE) and UK (GB) companies; ignored for Swiss (CH) and Austrian (AT) companies, with no realtime surcharge. When `true`, refresh the chronological register history from the German registries, or a UK (GB) company's profile, status and officers from Companies House, before responding. Adds upstream latency (typically several seconds). Refresh failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
+                /** @description Affects German (DE) and UK (GB) companies; companies of every other country ignore it, with no realtime surcharge. When `true`, refresh the chronological register history from the German registries, or a UK (GB) company's profile, status and officers from Companies House, before responding. Adds upstream latency (typically several seconds). Refresh failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
                 fetch_realtime?: boolean;
             };
             header?: never;
@@ -8674,7 +9606,7 @@ export interface operations {
     getCompanyShareholders: {
         parameters: {
             query?: {
-                /** @description Only affects German (DE) companies; ignored for Swiss (CH), Austrian (AT) and UK (GB) companies, with no realtime surcharge. When `true`, retrieve the current shareholder list from the German register before responding. Adds latency (typically several seconds). Refresh failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
+                /** @description Only affects German (DE) companies; companies of every other country ignore it, with no realtime surcharge. When `true`, retrieve the current shareholder list from the German register before responding. Adds latency (typically several seconds). Refresh failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
                 fetch_realtime?: boolean;
             };
             header?: never;
@@ -8834,7 +9766,7 @@ export interface operations {
     getCompanyUbo: {
         parameters: {
             query?: {
-                /** @description Affects German (DE) and UK (GB) companies; ignored for Swiss (CH) and Austrian (AT) companies, with no realtime surcharge. When `true`, refetch the latest Liste der Gesellschafter for every German GmbH/UG visited in the ownership chain before building the graph; for a UK company, refresh the root company from Companies House (billed at the realtime price). Adds noticeable latency. Failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
+                /** @description Affects German (DE) and UK (GB) companies; companies of every other country ignore it, with no realtime surcharge. When `true`, refetch the latest Liste der Gesellschafter for every German GmbH/UG visited in the ownership chain before building the graph; for a UK company, refresh the root company from Companies House (billed at the realtime price). Adds noticeable latency. Failures are surfaced via `freshness.realtime_fetching_status` rather than failing the request. */
                 fetch_realtime?: boolean;
             };
             header?: never;
@@ -9006,7 +9938,7 @@ export interface operations {
                 bundesland?: components["schemas"]["Bundesland"][] | null;
                 /** @description Swiss notice canton for country=CH; repeated values are matched with OR. */
                 canton?: components["schemas"]["Canton"][] | null;
-                /** @description Company register court, not the insolvency court. German Registergericht or Austrian Firmenbuch court; repeated values are matched with OR. Select Swiss companies with canton, since their register office is cantonal. Does not apply to country=GB: a UK company's jurisdiction is returned as the event's court. */
+                /** @description Company register court, not the insolvency court. German Registergericht or Austrian Firmenbuch court; repeated values are matched with OR. Only the selected country's courts are accepted, so it applies to country=DE and AT; any other country is rejected with 422. Select Swiss companies with canton, since their register office is cantonal. A UK company's jurisdiction is returned as the event's court. */
                 register_court?: components["schemas"]["RegisterCourt"][] | null;
                 /** @description Company industry category; repeated values are matched with OR. */
                 industry_slug?: components["schemas"]["IndustrySlug"][] | null;
@@ -9016,7 +9948,7 @@ export interface operations {
                 category?: components["schemas"]["InsolvencyCategory"][] | null;
                 /** @description Inclusive lower bound on the company's latest known revenue in euros. */
                 revenue_min?: number | null;
-                /** @description Exclusive upper bound on the company's latest known revenue in euros. */
+                /** @description Inclusive upper bound on the company's latest known revenue in euros. */
                 revenue_max?: number | null;
             };
             header?: never;
@@ -9065,29 +9997,12 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Request validation failed; see `errors[]` for per-field details. */
+            /** @description Request validation failed (`validation-error`; see `errors[]`), or the feed position is older than seven days (`cursor-expired`: restart with a recent `since`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "detail": "limit: Input should be less than or equal to 50",
-                     *       "errors": [
-                     *         {
-                     *           "message": "Input should be less than or equal to 50",
-                     *           "param": "limit"
-                     *         }
-                     *       ],
-                     *       "instance": "/v1/companies/search",
-                     *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
-                     *       "status": 422,
-                     *       "title": "Request validation failed.",
-                     *       "type": "https://api.firmendata.com/problems/validation-error"
-                     *     }
-                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -9156,7 +10071,7 @@ export interface operations {
                 bundesland?: components["schemas"]["Bundesland"][] | null;
                 /** @description Swiss company canton; repeated values are matched with OR. */
                 canton?: components["schemas"]["Canton"][] | null;
-                /** @description German Registergericht or Austrian Firmenbuch court; repeated values are matched with OR. Select Swiss companies with canton, since their register office is cantonal. */
+                /** @description German Registergericht or Austrian Firmenbuch court; repeated values are matched with OR. With country, only that country's courts are accepted (DE or AT). Select Swiss companies with canton, since their register office is cantonal. */
                 register_court?: components["schemas"]["RegisterCourt"][] | null;
                 /** @description Company industry category; repeated values are matched with OR. */
                 industry_slug?: components["schemas"]["IndustrySlug"][] | null;
@@ -9209,29 +10124,12 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Request validation failed; see `errors[]` for per-field details. */
+            /** @description Request validation failed (`validation-error`; see `errors[]`), or the feed position is older than seven days (`cursor-expired`: restart with a recent `since`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "detail": "limit: Input should be less than or equal to 50",
-                     *       "errors": [
-                     *         {
-                     *           "message": "Input should be less than or equal to 50",
-                     *           "param": "limit"
-                     *         }
-                     *       ],
-                     *       "instance": "/v1/companies/search",
-                     *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
-                     *       "status": 422,
-                     *       "title": "Request validation failed.",
-                     *       "type": "https://api.firmendata.com/problems/validation-error"
-                     *     }
-                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -9410,8 +10308,8 @@ export interface operations {
                 cursor?: string | null;
                 /** @description Order the list by a company attribute instead of by when companies were added. Same vocabulary as `/companies/search`. */
                 sort?: components["schemas"]["Sort"] | null;
-                /** @description Sort direction; applies only with `sort`. */
-                sort_direction?: components["schemas"]["SortDirection"];
+                /** @description Sort direction; applies only with `sort`. Defaults to `desc`, except `asc` for `sort=name`, as in `/companies/search`. */
+                sort_direction?: components["schemas"]["SortDirection"] | null;
             };
             header?: never;
             path: {
@@ -10160,6 +11058,26 @@ export interface operations {
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The requested resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "No company with id DEF1103R.HRB999999B.",
+                     *       "instance": "/v1/companies/DEF1103R.HRB999999B",
+                     *       "message": "No company with id DEF1103R.HRB999999B.",
+                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "status": 404,
+                     *       "title": "Resource not found.",
+                     *       "type": "https://api.firmendata.com/problems/not-found"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];
