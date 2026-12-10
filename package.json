@@ -1,6 +1,6 @@
 {
   "name": "firmendata",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Official TypeScript/JavaScript client for the firmendata API: company data from Germany, Austria, Switzerland, the UK, Ireland, Spain, Poland, Czechia, Belgium, Latvia, Denmark and Norway",
   "license": "MIT",
   "author": "FirmenData <info@firmendata.com>",

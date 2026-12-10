@@ -51,6 +51,14 @@ export type CompanyDocumentDownload = ResponseOf<
   Get<'/v1/companies/{eu_id}/documents/download'>
 >;
 export type DocumentQuery = QueryOf<Get<'/v1/companies/{eu_id}/documents/download'>>;
+/** A filed annual-accounts file (DE, AT), from `downloadFinancialDocument`. */
+export type FinancialDocumentDownload = ResponseOf<
+  Get<'/v1/companies/{eu_id}/financials/documents/{file_id}/download'>
+>;
+
+// -- account ------------------------------------------------------------------
+
+export type CreditBalance = ResponseOf<Get<'/v1/account/credits'>>;
 
 // -- event feeds (Beta) ------------------------------------------------------
 

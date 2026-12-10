@@ -28,10 +28,12 @@ import type {
   CompanyListDetail,
   CompanyListQuery,
   CompanyListsResponse,
+  CreditBalance,
   FeedInsolvenciesQuery,
   FeedInsolvenciesResponse,
   FeedNewCompaniesQuery,
   FeedNewCompaniesResponse,
+  FinancialDocumentDownload,
   SearchFilters,
   SearchHit,
   SearchResponse,
@@ -580,6 +582,28 @@ export class FirmenData {
     );
   }
 
+  /**
+   * Presigned download URL for one filed annual-accounts file. `fileId` is the
+   * `attachment.file_id` of a `financial_publications` entry from
+   * {@link getFinancials} whose attachment has `downloadable` set. German and
+   * Austrian companies only; other countries, and files that do not belong to
+   * the company, throw `NotFoundError` (unbilled).
+   *
+   * The file is served as filed: HTML or XHTML for German filings, XML or PDF
+   * for Austrian ones. Austrian files carry the Firmenbuch's CC BY 4.0 credit
+   * in `attribution`; keep it with the file wherever you pass it on.
+   * `download_url` is valid for one day; call again for a new one. Each file
+   * is billed once per account, so calling again is free.
+   * A German id without its register-number suffix or branch-court part is accepted when it
+   * identifies exactly one company; otherwise an `AmbiguousCompanyIdError` lists the candidates.
+   */
+  downloadFinancialDocument(euId: string, fileId: string): Promise<FinancialDocumentDownload> {
+    return this.#request(
+      'GET',
+      `/v1/companies/${encodeURIComponent(euId)}/financials/documents/${encodeURIComponent(fileId)}/download`,
+    );
+  }
+
   // -- event feeds (Beta) ----------------------------------------------------
 
   /**
@@ -707,5 +731,17 @@ export class FirmenData {
   /** Send a synthetic event to a webhook URL or email address to verify delivery. */
   testDelivery(body: SubscriptionTestRequest): Promise<SubscriptionTestResponse> {
     return this.#request('POST', '/v1/subscriptions/test', { body });
+  }
+
+  // -- account ----------------------------------------------------------------
+
+  /**
+   * Credits left on the account: free monthly and purchased. Free (0 credits)
+   * and works with a balance of 0. Free monthly credits are spent first and
+   * expire at `next_free_reset`; purchased credits never expire. To track
+   * spend without polling, read `creditsCharged` in `onResponse`.
+   */
+  getCreditBalance(): Promise<CreditBalance> {
+    return this.#request('GET', '/v1/account/credits');
   }
 }

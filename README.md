@@ -218,6 +218,28 @@ sent as `details`.
 included; `relationships.subsidiaries` lists the first 25, with
 `subsidiaries_total` for the count.
 
+### Annual-accounts files
+
+The filed Jahresabschluss or Konzernabschluss itself, for German and Austrian
+companies: pass the `attachment.file_id` of an entry in
+`financial_publications` whose attachment has `downloadable` set.
+
+```ts
+const fin = await fd.getFinancials(euId);
+const filed = fin.financial_publications.find((pub) => pub.attachment?.downloadable);
+if (filed) {
+  const doc = await fd.downloadFinancialDocument(euId, filed.attachment.file_id);
+  console.log(doc.file_name, doc.content_type, doc.download_url);
+}
+```
+
+Files come as filed: HTML or XHTML for German filings, XML or PDF for Austrian
+ones. Austrian files carry the Firmenbuch's CC BY 4.0 credit in
+`attribution`; keep it with the file wherever you pass it on. The
+`download_url` is valid for one day. You pay once per file, so asking again
+for a new URL is free; a file that cannot be served throws `NotFoundError`
+and costs nothing.
+
 `summary` is `null` when nothing is on file. Within it, figures resolve to the
 most recent filing that actually carries each one, so revenue and profit can
 come from _different_ fiscal years — don't assume two share a year when
@@ -508,6 +530,14 @@ console.log('credits used so far:', creditsUsed);
 
 The callback may be `async`; the call waits for it. An error it throws
 reaches the caller of the method.
+
+`getCreditBalance()` returns what is left — `balance`, split into
+`free_monthly` (expires at `next_free_reset`) and `purchased` — plus
+`spent_last_7_days`. It is free and works with a balance of 0.
+
+```ts
+const { balance, free_monthly, purchased } = await fd.getCreditBalance();
+```
 
 ## Types
 

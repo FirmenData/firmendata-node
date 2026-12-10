@@ -183,6 +183,50 @@ describe('lists', () => {
   });
 });
 
+describe('annual-accounts files and the credit balance', () => {
+  it('downloads a filed annual-accounts file as an ordinary call', async () => {
+    const body = {
+      object: 'financial_document_download',
+      eu_id: 'ATBRA.034170-000',
+      file_id: 'file_12345',
+      type: 'financial_statement_annual',
+      download_url: 'https://files.example/x',
+    };
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, body), { apiKey: 'k' });
+    const doc = await client.downloadFinancialDocument('ATBRA.034170-000', 'file_12345');
+    expect(doc.download_url).toBe('https://files.example/x');
+    expect(urlOf(fetchSpy).pathname).toBe(
+      '/v1/companies/ATBRA.034170-000/financials/documents/file_12345/download',
+    );
+    expect(urlOf(fetchSpy).search).toBe('');
+    expect((fetchSpy.mock.calls[0]![1] as RequestInit).method).toBe('GET');
+  });
+
+  it('encodes both path segments', async () => {
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, {}), { apiKey: 'k' });
+    await client.downloadFinancialDocument('DE/1', 'file 1');
+    expect(urlOf(fetchSpy).pathname).toBe(
+      '/v1/companies/DE%2F1/financials/documents/file%201/download',
+    );
+  });
+
+  it('reads the credit balance', async () => {
+    const body = {
+      object: 'credit_balance',
+      balance: 120,
+      free_monthly: 20,
+      free_monthly_allowance: 50,
+      purchased: 100,
+      spent_last_7_days: 30,
+      next_free_reset: '2027-01-01T00:00:00Z',
+    };
+    const { client, fetchSpy } = clientWith(() => jsonResponse(200, body), { apiKey: 'k' });
+    expect(await client.getCreditBalance()).toEqual(body);
+    expect(urlOf(fetchSpy).pathname).toBe('/v1/account/credits');
+    expect(urlOf(fetchSpy).search).toBe('');
+  });
+});
+
 describe('financials detail level', () => {
   it('repeats scope keys and sends a single fiscal year', async () => {
     const { client, fetchSpy } = clientWith(() => jsonResponse(200, {}));
