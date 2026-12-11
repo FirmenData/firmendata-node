@@ -51,8 +51,9 @@ Limit suggestions to a country with `fd.autocomplete('siemens', { country: 'DE' 
 `country` also accepts `AT`, `CH`, `GB`, `IE`, `ES`, `PL`, `CZ`, `BE`, `LV`,
 `DK` and `NO`; omit it to search across countries.
 
-Create a key at [firmendata.com](https://firmendata.com/de/developer/api-keys) —
-every account gets 800 free credits every month.
+Create a key at [firmendata.com](https://firmendata.com/en/developer/api-keys) —
+every account gets 800 free credits every month, plus a one-time
+1,000 credits with its first API call (accounts with a confirmed email).
 
 ```ts
 const fd = new FirmenData({ apiKey: process.env.FIRMENDATA_API_KEY });
