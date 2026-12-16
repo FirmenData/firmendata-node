@@ -551,7 +551,7 @@ export interface paths {
          *     structured shareholder list; owners and controllers above 25 % are persons
          *     with significant control, returned by `GET /v1/companies/{eu_id}/ubo`.
          *
-         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK), Norway (NO) and Estonia (EE):** always `not_applicable`, with the country's reason in
+         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK), Norway (NO), Estonia (EE) and France (FR):** always `not_applicable`, with the country's reason in
          *     `coverage.reason` (for example, the Irish Companies Registration Office
          *     publishes no shareholder list as open data).
          *
@@ -650,7 +650,7 @@ export interface paths {
          *     **Switzerland (CH) and Austria (AT):** `not_applicable` with
          *     `coverage.reason`; no ownership chain is walked for their companies yet.
          *
-         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK), Norway (NO) and Estonia (EE):** always `not_applicable` with the country's reason in
+         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK), Norway (NO), Estonia (EE) and France (FR):** always `not_applicable` with the country's reason in
          *     `coverage.reason`. Irish beneficial owners, for example, are kept in the
          *     Register of Beneficial Ownership (RBO), closed to general public access since
          *     the ruling of the Court of Justice of the European Union of 22 November 2022.
@@ -725,7 +725,7 @@ export interface paths {
         };
         /**
          * Poll insolvency notices (Beta)
-         * @description Insolvency notices about companies, as we discover them, one country per call (Germany (DE), Switzerland (CH), Austria (AT), United Kingdom (GB), Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Norway (NO) and Estonia (EE); `country` defaults to DE).
+         * @description Insolvency notices about companies, as we discover them, one country per call (Germany (DE), Switzerland (CH), Austria (AT), United Kingdom (GB), Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Norway (NO), Estonia (EE) and France (FR); `country` defaults to DE).
          *
          *     **Beta.** Poll company events in discovery order. On the first
          *     call, `since` defaults to the last day; it must be within the last seven days.
@@ -872,13 +872,13 @@ export interface paths {
          *     companies of the other countries support the types their register has data
          *     for (a 422 names the reason otherwise):
          *
-         *     | type | DE | CH | AT | GB | IE | ES | PL | CZ | BE | LV | DK | NO | EE |
-         *     |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-         *     | `details` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-         *     | `history` | ✓ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ |
-         *     | `shareholders` | ✓ | ✓ GmbH / Sàrl / Sagl | – | – ² | – | – | – | – | – | – | – | – | – |
-         *     | `ubo` | ✓ | – | – | ✓ PSC | – | – | – | – | – | – | – | – | – |
-         *     | `doc_*` | ✓ | – | – | – | – | – | – | – | – | – | – | – | – |
+         *     | type | DE | CH | AT | GB | IE | ES | PL | CZ | BE | LV | DK | NO | EE | FR |
+         *     |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+         *     | `details` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+         *     | `history` | ✓ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ |
+         *     | `shareholders` | ✓ | ✓ GmbH / Sàrl / Sagl | – | – ² | – | – | – | – | – | – | – | – | – | – |
+         *     | `ubo` | ✓ | – | – | ✓ PSC | – | – | – | – | – | – | – | – | – | – |
+         *     | `doc_*` | ✓ | – | – | – | – | – | – | – | – | – | – | – | – | – |
          *
          *     ¹ Outside Germany `history` carries the legal-status timeline (insolvency,
          *     liquidation, dissolution); fires when a new legal-status event appears.
@@ -1525,7 +1525,7 @@ export interface components {
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE" | "FR";
             /**
              * Display Name
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
@@ -2522,7 +2522,7 @@ export interface components {
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE" | "FR";
             /** @description The company's facts from the Czech public register: IČO, register part, file number and court, registration and deletion dates, objects of business, activity codes and the employee size class. `null` unless the company is a Czech (CZ) company. Source: Ministerstvo spravedlnosti ČR, veřejný rejstřík. */
             cz_register: components["schemas"]["CzRegisterBlock"] | null;
             /**
@@ -2580,6 +2580,8 @@ export interface components {
              * @description Date of the founding document (Gründungsdokument), as filed in the register.
              */
             founding_document_date: string | null;
+            /** @description The company's facts from the French company directory and the national register of companies: SIREN and seat SIRET, creation and registration dates, capital, the commercial court registry, dissolution, dormancy and liquidation dates, corporate purpose, declared domain names, activity codes, employee band and enterprise category, ESS and société à mission flags, the prospecting objection and partial diffusion. Present only for a French (FR) company. */
+            fr_register?: components["schemas"]["FrRegisterBlock"] | null;
             /** @description How current the register snapshot in this response is. `last_checked_at` is the timestamp at which the company's register profile was last successfully fetched; `realtime_fetching_status` reports the outcome of the realtime attempt for this request. The chronological register history has its own freshness object served by `/v1/companies/{eu_id}/history`. */
             freshness: components["schemas"]["Freshness"];
             /** @description The company's filing facts on the Irish Companies Registration Office (CRO) register: status as stated, last annual return, next annual return date with an overdue flag, and the date the latest accounts were made up to, plus the link to the CRO's company search. `null` unless the company is an Irish (IE) company with register data on record. Source: Companies Registration Office (CRO); CC BY 4.0. */
@@ -2870,7 +2872,7 @@ export interface components {
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE" | "FR";
             /** @description Whether register document downloads apply to this company. */
             coverage: components["schemas"]["DocumentsCoverage"];
             /**
@@ -3293,10 +3295,10 @@ export interface components {
         };
         /**
          * Country
-         * @description Country of a company register, as an ISO 3166-1 alpha-2 code: `DE` Germany, `CH` Switzerland, `AT` Austria, `GB` United Kingdom, `IE` Ireland, `ES` Spain, `PL` Poland, `CZ` Czechia, `BE` Belgium, `LV` Latvia, `DK` Denmark, `NO` Norway, `EE` Estonia. `GB` is the United Kingdom; Switzerland is `CH`. Input is case-insensitive and English or native country names are accepted.
+         * @description Country of a company register, as an ISO 3166-1 alpha-2 code: `DE` Germany, `CH` Switzerland, `AT` Austria, `GB` United Kingdom, `IE` Ireland, `ES` Spain, `PL` Poland, `CZ` Czechia, `BE` Belgium, `LV` Latvia, `DK` Denmark, `NO` Norway, `EE` Estonia, `FR` France. `GB` is the United Kingdom; Switzerland is `CH`. Input is case-insensitive and English or native country names are accepted.
          * @enum {string}
          */
-        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
+        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE" | "FR";
         /**
          * CreditBalance
          * @description Credits left on the account that owns the bearer token.
@@ -4054,7 +4056,7 @@ export interface components {
              * @description Country of the company's register.
              * @enum {string}
              */
-            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
+            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE" | "FR";
             /**
              * Eu Id
              * @description The company id; pass it to `GET /v1/companies/{eu_id}` for the full profile.
@@ -4797,6 +4799,142 @@ export interface components {
             still_serving: boolean;
         };
         /**
+         * FrRegisterBlock
+         * @description The company's facts from the French company directory and the national register of companies.
+         *
+         *     Present for French (FR) companies. Natural persons are not included. A company whose register
+         *     entry is not open for reuse carries its directory facts only. Not an official extract.
+         */
+        FrRegisterBlock: {
+            /** @description The registered share capital, in the currency filed. */
+            capital: components["schemas"]["Money"] | null;
+            /**
+             * Created On
+             * @description Date the legal unit was created, as the company directory states it.
+             */
+            created_on: string | null;
+            /**
+             * Data As Of
+             * @description Date of the register data these facts were read from.
+             */
+            data_as_of: string | null;
+            /**
+             * Dissolved On
+             * @description Date of the dissolution; `null` when none is recorded.
+             */
+            dissolved_on: string | null;
+            /**
+             * Domains
+             * @description The domain names the company declared, sorted.
+             * @example [
+             *       "example.fr"
+             *     ]
+             */
+            domains: string[];
+            /**
+             * Dormant Since
+             * @description Start of a declared dormancy (mise en sommeil); `null` when none is recorded.
+             */
+            dormant_since: string | null;
+            /**
+             * Enterprise Category
+             * @description The enterprise category: `PME` (small and medium-sized), `ETI` (intermediate-sized) or `GE` (large).
+             */
+            enterprise_category: ("PME" | "ETI" | "GE") | null;
+            /**
+             * Enterprise Category Year
+             * @description The year the enterprise category refers to.
+             * @example 2023
+             */
+            enterprise_category_year: number | null;
+            /**
+             * Ess
+             * @description The company belongs to the social and solidarity economy (ESS).
+             */
+            ess: boolean | null;
+            /**
+             * Greffe Code
+             * @description The code of the commercial court registry (greffe) that keeps the entry.
+             * @example 7501
+             */
+            greffe_code: string | null;
+            /**
+             * Liquidation Closed On
+             * @description Date the liquidation was closed; `null` when none is recorded.
+             */
+            liquidation_closed_on: string | null;
+            /**
+             * Mission Company
+             * @description The company is a société à mission.
+             */
+            mission_company: boolean | null;
+            /**
+             * Naf25 Code
+             * @description The main activity code in NAF 2025.
+             * @example 70.10Y
+             */
+            naf25_code: string | null;
+            /**
+             * Naf Code
+             * @description The main activity code (NAF rév. 2).
+             * @example 70.10Z
+             */
+            naf_code: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `fr_register`.
+             * @default fr_register
+             * @constant
+             */
+            object: "fr_register";
+            /**
+             * Partial Diffusion
+             * @description The company directory publishes the unit only partly: no name or street address.
+             * @default false
+             */
+            partial_diffusion: boolean;
+            /**
+             * Prospecting Opt Out
+             * @description The company objects to commercial prospecting: do not use its data for direct marketing.
+             * @default false
+             */
+            prospecting_opt_out: boolean;
+            /**
+             * Purpose
+             * @description The corporate purpose as filed (French).
+             */
+            purpose: string | null;
+            /**
+             * Registered On
+             * @description Date of registration in the national register of companies.
+             */
+            registered_on: string | null;
+            /**
+             * Seat Siret
+             * @description The SIRET of the seat establishment (fourteen digits).
+             * @example 55203253400646
+             */
+            seat_siret: string | null;
+            /**
+             * Siren
+             * @description The SIREN (nine digits).
+             * @example 552032534
+             */
+            siren: string;
+            /**
+             * Size Band
+             * @description The employee band code of the company directory.
+             * @example 12
+             */
+            size_band: string | null;
+            /**
+             * Size Band Year
+             * @description The year the employee band refers to.
+             * @example 2023
+             */
+            size_band_year: number | null;
+        };
+        /**
          * Freshness
          * @description How current the data in this response is.
          *
@@ -5151,11 +5289,15 @@ export interface components {
          *     |---|---|---|
          *     | `Abweisungen mangels Masse` | DE | Dismissal for lack of assets |
          *     | `Administration` | GB | Administration |
+         *     | `Adoption d'un plan` | FR | Insolvency plan adopted |
          *     | `Apertura de la fase de liquidación` | ES | Liquidation phase opened |
          *     | `Aufhebung der Nachlassstundung` | CH | Moratorium lifted |
          *     | `Bestätigung des Nachlassvertrages` | CH | Composition agreement confirmed |
+         *     | `Clôture pour insuffisance d'actif` | FR | Closed for lack of assets |
          *     | `Company voluntary arrangement` | GB | Company voluntary arrangement |
          *     | `Conclusión del concurso` | ES | Insolvency proceedings concluded |
+         *     | `Conversion en liquidation judiciaire` | FR | Converted to judicial liquidation |
+         *     | `Conversion en redressement judiciaire` | FR | Converted to judicial reorganisation |
          *     | `Creditors' voluntary liquidation` | GB | Creditors' voluntary liquidation |
          *     | `Declaración de concurso` | ES | Insolvency declared |
          *     | `Definitive Nachlassstundung` | CH | Definitive debt-restructuring moratorium |
@@ -5178,6 +5320,9 @@ export interface components {
          *     | `Oddalenie wniosku o ogłoszenie upadłości` | PL | Bankruptcy petition dismissed |
          *     | `Ogłoszenie upadłości` | PL | Bankruptcy declared |
          *     | `Otwarcie postępowania restrukturyzacyjnego` | PL | Restructuring proceedings opened |
+         *     | `Ouverture d'une procédure de redressement judiciaire` | FR | Judicial reorganisation opened |
+         *     | `Ouverture d'une procédure de sauvegarde` | FR | Safeguard proceedings opened |
+         *     | `Ouverture de liquidation judiciaire` | FR | Judicial liquidation opened |
          *     | `Overseas winding up` | GB | Overseas winding up |
          *     | `Pabeigta bankrota procedūra` | LV | Bankruptcy completed |
          *     | `Pabeigta sanācija` | LV | Rehabilitation completed |
@@ -5229,7 +5374,7 @@ export interface components {
          *     | `Ārpustiesas tiesiskās aizsardzības process` | LV | Out-of-court legal protection proceedings |
          * @enum {string}
          */
-        InsolvencyCategory: "Abweisungen mangels Masse" | "Administration" | "Apertura de la fase de liquidación" | "Aufhebung der Nachlassstundung" | "Bestätigung des Nachlassvertrages" | "Company voluntary arrangement" | "Conclusión del concurso" | "Creditors' voluntary liquidation" | "Declaración de concurso" | "Definitive Nachlassstundung" | "Einstellung mangels Aktiven" | "Eröffnungen" | "Iesniegts maksātnespējas procesa pieteikums" | "Izpildīts kreditoru prasījumu segšanas plāns" | "Izpildīts tiesiskās aizsardzības pasākumu plāns" | "Konkurs opphevet" | "Konkurs åpnet" | "Konkurseröffnung" | "Konkursverfahren eröffnet" | "Lõpparuande kinnitamisega pankrotimenetluse lõpetamise teade" | "Maksātnespējas process" | "Maksātnespējas process izbeigts mantas neesamības dēļ" | "Moratorium" | "Nachlassvertrag mit Vermögensabtretung" | "Nichteröffnung mangels Vermögens" | "Noslēgts izlīgums" | "Oddalenie wniosku o ogłoszenie upadłości" | "Ogłoszenie upadłości" | "Otwarcie postępowania restrukturyzacyjnego" | "Overseas winding up" | "Pabeigta bankrota procedūra" | "Pabeigta sanācija" | "Pankroti väljakuulutamise teade" | "Pankroti väljakuulutamiskanne" | "Pankrotiavalduse menetluse raugemine" | "Pankrotihalduri vahetumise teade" | "Pankrotimenetluse lõpetamise teade" | "Pankrotimenetluse lõppemine" | "Pankrotimenetluse raugemine" | "Parādnieks nokārtojis saistības" | "Pasludināts maksātnespējas process" | "Povolení reorganizace" | "Process izbeigts" | "Prohlášení konkursu" | "Provisorische Nachlassstundung" | "Pāreja uz tiesiskās aizsardzības procesu" | "Receivership" | "Rekonstruksjon" | "Rekonstruksjon avsluttet" | "Sanierungsverfahren eröffnet" | "Schluss des Konkursverfahrens" | "Schuldenruf" | "Sicherungsmaßnahmen" | "Slettet etter konkurs" | "Tiesiskās aizsardzības pasākumu plāns neatbilst likumam" | "Tiesiskās aizsardzības pasākumu plāns netiek pildīts" | "Tiesiskās aizsardzības pasākumu plāns noraidīts" | "Tiesiskās aizsardzības process" | "Tiesvedības izbeigšana" | "Utenlandsk insolvensbehandling" | "Utenlandsk insolvensbehandling avsluttet" | "Võlausaldajate esimese üldkoosoleku toimumise teade" | "Widerruf des Konkurses" | "Winding-up order" | "Zahájení insolvenčního řízení" | "Zakończenie postępowania restrukturyzacyjnego" | "Zakończenie postępowania upadłościowego" | "Zamítnutí insolvenčního návrhu pro nedostatek majetku" | "Zrušení konkursu" | "bankruptcy" | "creditors_voluntary_liquidation" | "examiner_appointed" | "judicial_reorganisation" | "receiver_appointed" | "winding_up_order" | "winding_up_petition" | "Úpadek" | "Ārpustiesas tiesiskās aizsardzības process";
+        InsolvencyCategory: "Abweisungen mangels Masse" | "Administration" | "Adoption d'un plan" | "Apertura de la fase de liquidación" | "Aufhebung der Nachlassstundung" | "Bestätigung des Nachlassvertrages" | "Clôture pour insuffisance d'actif" | "Company voluntary arrangement" | "Conclusión del concurso" | "Conversion en liquidation judiciaire" | "Conversion en redressement judiciaire" | "Creditors' voluntary liquidation" | "Declaración de concurso" | "Definitive Nachlassstundung" | "Einstellung mangels Aktiven" | "Eröffnungen" | "Iesniegts maksātnespējas procesa pieteikums" | "Izpildīts kreditoru prasījumu segšanas plāns" | "Izpildīts tiesiskās aizsardzības pasākumu plāns" | "Konkurs opphevet" | "Konkurs åpnet" | "Konkurseröffnung" | "Konkursverfahren eröffnet" | "Lõpparuande kinnitamisega pankrotimenetluse lõpetamise teade" | "Maksātnespējas process" | "Maksātnespējas process izbeigts mantas neesamības dēļ" | "Moratorium" | "Nachlassvertrag mit Vermögensabtretung" | "Nichteröffnung mangels Vermögens" | "Noslēgts izlīgums" | "Oddalenie wniosku o ogłoszenie upadłości" | "Ogłoszenie upadłości" | "Otwarcie postępowania restrukturyzacyjnego" | "Ouverture d'une procédure de redressement judiciaire" | "Ouverture d'une procédure de sauvegarde" | "Ouverture de liquidation judiciaire" | "Overseas winding up" | "Pabeigta bankrota procedūra" | "Pabeigta sanācija" | "Pankroti väljakuulutamise teade" | "Pankroti väljakuulutamiskanne" | "Pankrotiavalduse menetluse raugemine" | "Pankrotihalduri vahetumise teade" | "Pankrotimenetluse lõpetamise teade" | "Pankrotimenetluse lõppemine" | "Pankrotimenetluse raugemine" | "Parādnieks nokārtojis saistības" | "Pasludināts maksātnespējas process" | "Povolení reorganizace" | "Process izbeigts" | "Prohlášení konkursu" | "Provisorische Nachlassstundung" | "Pāreja uz tiesiskās aizsardzības procesu" | "Receivership" | "Rekonstruksjon" | "Rekonstruksjon avsluttet" | "Sanierungsverfahren eröffnet" | "Schluss des Konkursverfahrens" | "Schuldenruf" | "Sicherungsmaßnahmen" | "Slettet etter konkurs" | "Tiesiskās aizsardzības pasākumu plāns neatbilst likumam" | "Tiesiskās aizsardzības pasākumu plāns netiek pildīts" | "Tiesiskās aizsardzības pasākumu plāns noraidīts" | "Tiesiskās aizsardzības process" | "Tiesvedības izbeigšana" | "Utenlandsk insolvensbehandling" | "Utenlandsk insolvensbehandling avsluttet" | "Võlausaldajate esimese üldkoosoleku toimumise teade" | "Widerruf des Konkurses" | "Winding-up order" | "Zahájení insolvenčního řízení" | "Zakończenie postępowania restrukturyzacyjnego" | "Zakończenie postępowania upadłościowego" | "Zamítnutí insolvenčního návrhu pro nedostatek majetku" | "Zrušení konkursu" | "bankruptcy" | "creditors_voluntary_liquidation" | "examiner_appointed" | "judicial_reorganisation" | "receiver_appointed" | "winding_up_order" | "winding_up_petition" | "Úpadek" | "Ārpustiesas tiesiskās aizsardzības process";
         /**
          * Jurisdiction
          * @enum {string}
@@ -5367,7 +5512,7 @@ export interface components {
              * Sources
              * @description Register or official publication venue recording this event: the commercial register, Insolvenzbekanntmachungen, the Swiss Official Gazette of Commerce (SHAB), the Austrian Firmenbuch, Companies House, the Irish Companies Registration Office (CRO) or Iris Oifigiúil (`iris`), the Spanish BORME (`borme`), the Polish National Court Register (`krs`) or the Polish court and economic gazette Monitor Sądowy i Gospodarczy (`msig`, announcements only, no status of their own), the Czech public register (`czvr`) and insolvency register (`cz_isir`), the Belgian Crossroads Bank for Enterprises (`kbo`), the Latvian Register of Enterprises (`urlv`) or the Danish Central Business Register (`dkcvr`).
              */
-            sources: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house" | "cro" | "iris" | "borme" | "krs" | "czvr" | "cz_isir" | "kbo" | "urlv" | "dkcvr" | "brreg" | "arireg" | "msig")[];
+            sources: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house" | "cro" | "iris" | "borme" | "krs" | "czvr" | "cz_isir" | "kbo" | "urlv" | "dkcvr" | "brreg" | "arireg" | "sirene" | "bodacc" | "msig")[];
         };
         /**
          * LeiGraphBlock
@@ -6729,12 +6874,12 @@ export interface components {
          * Rechtsform
          * @enum {string}
          */
-        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)" | "Spółka z ograniczoną odpowiedzialnością" | "Spółka akcyjna" | "Prosta spółka akcyjna" | "Spółka komandytowa" | "Spółka komandytowo-akcyjna" | "Spółka jawna" | "Spółka partnerska" | "Spółka europejska" | "Spółdzielnia" | "Przedsiębiorstwo państwowe" | "Oddział przedsiębiorcy zagranicznego" | "Oddział zagr. zakładu ubezpieczeń" | "Oddział zagr. zakładu reasekuracji" | "Towarzystwo ubezpieczeń wzajemnych" | "Towarzystwo reasekuracji wzajemnej" | "Instytut badawczy" | "Europejskie zgrupowanie (EZIG)" | "Fundacja" | "Stowarzyszenie" | "Związek stowarzyszeń" | "Związek zawodowy" | "Organizacja pracodawców" | "Izba gospodarcza" | "Cech lub izba rzemieślnicza" | "Samorząd gospodarczy" | "Samorząd zawodowy" | "Stowarzyszenie kultury fizycznej" | "Klub sportowy" | "Związek sportowy" | "Samodzielny publiczny ZOZ" | "Kółko rolnicze" | "Organizacja rolników" | "Inna forma (PL)" | "Společnost s ručením omezeným" | "Akciová společnost" | "Veřejná obchodní společnost" | "Komanditní společnost" | "Evropská společnost" | "Družstvo" | "Evropská družstevní společnost" | "Evropské hospodářské zájmové sdružení" | "Odštěpný závod zahr. právnické osoby" | "Odštěpný závod" | "Státní podnik" | "Národní podnik" | "Společný podnik" | "Příspěvková organizace" | "Zdravotní pojišťovna" | "Komoditní burza" | "Garanční fond obchodníků s CP" | "Státní fond ze zákona" | "Správa železnic, státní organizace" | "Česká tisková kancelář" | "Právnická osoba zřízená zvl. zákonem" | "Obec" | "Samostatná drobná provozovna" | "Podnik sdružení" | "Podnik politické strany" | "Spolek" | "Pobočný spolek" | "Zahraniční pobočný spolek" | "Občanské sdružení" | "Společenství vlastníků jednotek" | "Nadace" | "Nadační fond" | "Organizační složka zahr. nadace" | "Org. složka zahr. nadačního fondu" | "Ústav" | "Obecně prospěšná společnost" | "Svěřenský fond" | "Zahraniční svěřenský fond" | "Odborová organizace" | "Mezinárodní odborová organizace" | "Pobočná odborová organizace" | "Organizace zaměstnavatelů" | "Komora (hospodářská, agrární)" | "Zájmové sdružení právnických osob" | "Zájmové sdružení PO (zapsané v OR)" | "Zájmové sdružení" | "Mezinárodní nevládní organizace" | "Org. jednotka mez. nevládní organizace" | "Zvláštní org. pro zastoupení zájmů ČR" | "Jiná forma (CZ)" | "SCE (BE)" | "OFP (BE)" | "CVOA / SCRI (BE)" | "CVBA / SCRL (BE)" | "VOF / SNC (BE)" | "Comm.V / SCS (BE)" | "Comm.VA / SCA (BE)" | "NV / SA (BE)" | "BVBA / SPRL (BE)" | "VZW / ASBL (BE)" | "Ziekenfonds / Mutualité (BE)" | "B. Ver. / UP (BE)" | "OVV / AAM (BE)" | "IWO BR / OSI DB (BE)" | "Foreign private association (BE)" | "LV / S. Agr. (BE)" | "PS / FP (BE)" | "SE (BE)" | "IZW / ISBL (BE)" | "SON / FUP (BE)" | "Foreign entity (BE)" | "Other private legal person (BE)" | "ESV / GIE (BE)" | "EESV / GEIE (BE)" | "VME / ACP (BE)" | "CVOA CD / SCRI CP (BE)" | "CVBA PR / SCRL DPU (BE)" | "NV PR / SA DPU (BE)" | "VZW PR / ASBL DPU (BE)" | "OVV PR / SAM DPU (BE)" | "Public institution (BE)" | "IVZW / AISBL (BE)" | "Pawnshop (BE)" | "Polders and water boards (BE)" | "Other legal form (BE)" | "Foreign public body (BE)" | "Company in formation (BE)" | "BV CVOA / SC SCRI (BE)" | "BV CVBA / SC SCRL (BE)" | "BV VOF / SC SNC (BE)" | "BV GCV / SC SCS (BE)" | "BV CVA / SC SCA (BE)" | "BV NV / SC SA (BE)" | "BV BVBA / SC SPRL (BE)" | "European political party (BE)" | "European political foundation (BE)" | "Federal public service (BE)" | "Federal public planning service (BE)" | "Other federal services (BE)" | "Flemish authorities (BE)" | "Walloon region authorities (BE)" | "IVZW PR / AISBL DPU (BE)" | "Brussels-Capital region authorities (BE)" | "French community authorities (BE)" | "German-speaking Community (BE)" | "Provincial authorities (BE)" | "Registered via the ONSSAPL (BE)" | "Cities and municipalities (BE)" | "Pubic social action centre (BE)" | "Local police (BE)" | "Intercommunal (BE)" | "Project association (BE)" | "Service provider association (BE)" | "Representative association (BE)" | "Autonomous municipal company (BE)" | "Autonomous provincial company (BE)" | "CPAS / OCMW Association (BE)" | "Prezone (BE)" | "Hulpverleningszone (BE)" | "CVOA SO / SCRI FS (BE)" | "CVBA SO / SCRL FS (BE)" | "VOF SO / SNC FS (BE)" | "GCW SO / SCS FS (BE)" | "CVA SO / SCA FS (BE)" | "NV SO / SA FS (BE)" | "BVBA SO / SPRL FS (BE)" | "ESV SO / GIE FS (BE)" | "BV / SRL (BE)" | "CommV / SComm (BE)" | "BV PR / SRL DPU (BE)" | "CommV PR / ScommDPU (BE)" | "Other social-purpose public body (BE)" | "Maatschap / SDC (BE)" | "CV / SC (BE)" | "CV PR / SC DPU (BE)" | "Entity without legal personality (BE)" | "Sabiedrība ar ierobežotu atbildību" | "Akciju sabiedrība" | "Eiropas komercsabiedrība" | "Pilnsabiedrība" | "Komandītsabiedrība" | "Kooperatīvā sabiedrība" | "Kooperatīvo biedrību savienība" | "Kooperatīvo biedrību uzņēmums" | "Kooperatīvo biedrību savienības uzņēmums" | "Ārvalsts komersanta filiāle" | "Filiāle" | "Ārvalsts komersanta pārstāvniecība" | "Ārvalsts organizācijas pārstāvniecība" | "Eiropas ekonomisko interešu grupa" | "Biedrība" | "Nodibinājums" | "Arodbiedrība" | "Arodbiedrības patstāvīgā vienība" | "Arodbiedrību apvienība" | "Draudze" | "Baznīca" | "Katoļu baznīcas publisko tiesību persona" | "Diecēze" | "Klosteris" | "Misija" | "Iestāde" | "Nodaļa" | "Savienība" | "Reliģiskas organizācijas uzņēmums" | "Politiskā partija" | "Politisko partiju apvienība" | "Politiska organizācija (partija)" | "Šķīrējtiesa" | "Valsts uzņēmums" | "Pašvaldības uzņēmums" | "Paju sabiedrība" | "Līgumsabiedrība ar pilnu atbildību" | "Sabiedrība ar papildu atbildību" | "Uzņēmējsabiedrības uzņēmums" | "Sabiedriskās organizācijas uzņēmums" | "Sabiedriskā organizācija" | "Vēsturiska forma SPO" | "Vēsturiska forma ASF" | "Vēsturiska forma KOR" | "Vēsturiska forma SAA" | "Vēsturiska forma SPA" | "Vēsturiska forma PRO" | "Cita forma (LV)" | "Interessentskab" | "Kommanditselskab" | "Medarbejderinvesteringsselskab" | "Partrederi" | "Aktieselskab" | "Kommanditaktieselskab/Partnerselskab" | "Anpartsselskab" | "Iværksætterselskab" | "Fonde og andre selvejende institutioner" | "Trust" | "Erhvervsdrivende fond" | "Forening" | "Frivillig forening" | "Andelsselskab (-forening)" | "Andelsselskab med begrænset ansvar" | "Forening/selskab med begrænset ansvar" | "Selskab med begrænset ansvar" | "Forening med begrænset ansvar" | "Europæisk økonomisk firmagruppe" | "Filial af udenlandsk aktieselskab" | "Filial af udenlandsk anpartsselskab" | "Filial af udl. virksomhed m.b.a." | "SCE-selskab" | "Filial af udenlandsk SCE-selskab" | "Filial af anden udenlandsk virksomhed" | "Anden udenlandsk virksomhed" | "Fast forretningssted af EØFG" | "Statslig administrativ enhed" | "Selvstændig offentlig virksomhed" | "Amtskommune" | "Region" | "Primærkommune" | "Folkekirkelige institutioner" | "Enhed under oprettelse" | "Øvrige virksomhedsformer" | "Særlig finansiel virksomhed" | "SE-selskab" | "Filial af SE-selskab" | "Grønlandsk afdeling af udl. virksomhed" | "Anden form (DK)" | "Aksjeselskap" | "Allmennaksjeselskap" | "Europeisk selskap" | "Ansvarlig selskap med solidarisk ansvar" | "Ansvarlig selskap med delt ansvar" | "Kommandittselskap" | "Samvirkeforetak" | "Selskap med begrenset ansvar" | "Boligbyggelag" | "Borettslag" | "Gjensidig forsikringsselskap" | "Sparebank" | "Pensjonskasse" | "Verdipapirfond" | "Stiftelse" | "Forening/lag/innretning" | "Organisasjonsledd" | "Den norske kirke" | "Eierseksjonssameie" | "Tingsrettslig sameie" | "Annen juridisk person" | "Annet foretak ifølge særskilt lov" | "Europeisk økonomisk foretaksgruppe" | "Norskregistrert utenlandsk foretak" | "Utenlandsk enhet" | "Staten" | "Fylkeskommune" | "Kommune" | "Statsforetak" | "Kommunalt foretak" | "Fylkeskommunalt foretak" | "Interkommunalt selskap" | "Administrativ enhet - offentlig sektor" | "Osaühing" | "Aktsiaselts" | "Euroopa äriühing" | "Täisühing" | "Usaldusühing" | "Tulundusühistu" | "Euroopa ühistu" | "Maaparandusühistu" | "Euroopa majandushuviühing" | "Välismaa äriühingu filiaal" | "Mittetulundusühing" | "Korteriühistu" | "Ametiühing" | "Erakond" | "Sihtasutus" | "Kohaliku omavalitsuse asutus" | "Riigiasutus" | "Avalik-õiguslik juriidiline isik";
+        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)" | "Spółka z ograniczoną odpowiedzialnością" | "Spółka akcyjna" | "Prosta spółka akcyjna" | "Spółka komandytowa" | "Spółka komandytowo-akcyjna" | "Spółka jawna" | "Spółka partnerska" | "Spółka europejska" | "Spółdzielnia" | "Przedsiębiorstwo państwowe" | "Oddział przedsiębiorcy zagranicznego" | "Oddział zagr. zakładu ubezpieczeń" | "Oddział zagr. zakładu reasekuracji" | "Towarzystwo ubezpieczeń wzajemnych" | "Towarzystwo reasekuracji wzajemnej" | "Instytut badawczy" | "Europejskie zgrupowanie (EZIG)" | "Fundacja" | "Stowarzyszenie" | "Związek stowarzyszeń" | "Związek zawodowy" | "Organizacja pracodawców" | "Izba gospodarcza" | "Cech lub izba rzemieślnicza" | "Samorząd gospodarczy" | "Samorząd zawodowy" | "Stowarzyszenie kultury fizycznej" | "Klub sportowy" | "Związek sportowy" | "Samodzielny publiczny ZOZ" | "Kółko rolnicze" | "Organizacja rolników" | "Inna forma (PL)" | "Společnost s ručením omezeným" | "Akciová společnost" | "Veřejná obchodní společnost" | "Komanditní společnost" | "Evropská společnost" | "Družstvo" | "Evropská družstevní společnost" | "Evropské hospodářské zájmové sdružení" | "Odštěpný závod zahr. právnické osoby" | "Odštěpný závod" | "Státní podnik" | "Národní podnik" | "Společný podnik" | "Příspěvková organizace" | "Zdravotní pojišťovna" | "Komoditní burza" | "Garanční fond obchodníků s CP" | "Státní fond ze zákona" | "Správa železnic, státní organizace" | "Česká tisková kancelář" | "Právnická osoba zřízená zvl. zákonem" | "Obec" | "Samostatná drobná provozovna" | "Podnik sdružení" | "Podnik politické strany" | "Spolek" | "Pobočný spolek" | "Zahraniční pobočný spolek" | "Občanské sdružení" | "Společenství vlastníků jednotek" | "Nadace" | "Nadační fond" | "Organizační složka zahr. nadace" | "Org. složka zahr. nadačního fondu" | "Ústav" | "Obecně prospěšná společnost" | "Svěřenský fond" | "Zahraniční svěřenský fond" | "Odborová organizace" | "Mezinárodní odborová organizace" | "Pobočná odborová organizace" | "Organizace zaměstnavatelů" | "Komora (hospodářská, agrární)" | "Zájmové sdružení právnických osob" | "Zájmové sdružení PO (zapsané v OR)" | "Zájmové sdružení" | "Mezinárodní nevládní organizace" | "Org. jednotka mez. nevládní organizace" | "Zvláštní org. pro zastoupení zájmů ČR" | "Jiná forma (CZ)" | "SCE (BE)" | "OFP (BE)" | "CVOA / SCRI (BE)" | "CVBA / SCRL (BE)" | "VOF / SNC (BE)" | "Comm.V / SCS (BE)" | "Comm.VA / SCA (BE)" | "NV / SA (BE)" | "BVBA / SPRL (BE)" | "VZW / ASBL (BE)" | "Ziekenfonds / Mutualité (BE)" | "B. Ver. / UP (BE)" | "OVV / AAM (BE)" | "IWO BR / OSI DB (BE)" | "Foreign private association (BE)" | "LV / S. Agr. (BE)" | "PS / FP (BE)" | "SE (BE)" | "IZW / ISBL (BE)" | "SON / FUP (BE)" | "Foreign entity (BE)" | "Other private legal person (BE)" | "ESV / GIE (BE)" | "EESV / GEIE (BE)" | "VME / ACP (BE)" | "CVOA CD / SCRI CP (BE)" | "CVBA PR / SCRL DPU (BE)" | "NV PR / SA DPU (BE)" | "VZW PR / ASBL DPU (BE)" | "OVV PR / SAM DPU (BE)" | "Public institution (BE)" | "IVZW / AISBL (BE)" | "Pawnshop (BE)" | "Polders and water boards (BE)" | "Other legal form (BE)" | "Foreign public body (BE)" | "Company in formation (BE)" | "BV CVOA / SC SCRI (BE)" | "BV CVBA / SC SCRL (BE)" | "BV VOF / SC SNC (BE)" | "BV GCV / SC SCS (BE)" | "BV CVA / SC SCA (BE)" | "BV NV / SC SA (BE)" | "BV BVBA / SC SPRL (BE)" | "European political party (BE)" | "European political foundation (BE)" | "Federal public service (BE)" | "Federal public planning service (BE)" | "Other federal services (BE)" | "Flemish authorities (BE)" | "Walloon region authorities (BE)" | "IVZW PR / AISBL DPU (BE)" | "Brussels-Capital region authorities (BE)" | "French community authorities (BE)" | "German-speaking Community (BE)" | "Provincial authorities (BE)" | "Registered via the ONSSAPL (BE)" | "Cities and municipalities (BE)" | "Pubic social action centre (BE)" | "Local police (BE)" | "Intercommunal (BE)" | "Project association (BE)" | "Service provider association (BE)" | "Representative association (BE)" | "Autonomous municipal company (BE)" | "Autonomous provincial company (BE)" | "CPAS / OCMW Association (BE)" | "Prezone (BE)" | "Hulpverleningszone (BE)" | "CVOA SO / SCRI FS (BE)" | "CVBA SO / SCRL FS (BE)" | "VOF SO / SNC FS (BE)" | "GCW SO / SCS FS (BE)" | "CVA SO / SCA FS (BE)" | "NV SO / SA FS (BE)" | "BVBA SO / SPRL FS (BE)" | "ESV SO / GIE FS (BE)" | "BV / SRL (BE)" | "CommV / SComm (BE)" | "BV PR / SRL DPU (BE)" | "CommV PR / ScommDPU (BE)" | "Other social-purpose public body (BE)" | "Maatschap / SDC (BE)" | "CV / SC (BE)" | "CV PR / SC DPU (BE)" | "Entity without legal personality (BE)" | "Sabiedrība ar ierobežotu atbildību" | "Akciju sabiedrība" | "Eiropas komercsabiedrība" | "Pilnsabiedrība" | "Komandītsabiedrība" | "Kooperatīvā sabiedrība" | "Kooperatīvo biedrību savienība" | "Kooperatīvo biedrību uzņēmums" | "Kooperatīvo biedrību savienības uzņēmums" | "Ārvalsts komersanta filiāle" | "Filiāle" | "Ārvalsts komersanta pārstāvniecība" | "Ārvalsts organizācijas pārstāvniecība" | "Eiropas ekonomisko interešu grupa" | "Biedrība" | "Nodibinājums" | "Arodbiedrība" | "Arodbiedrības patstāvīgā vienība" | "Arodbiedrību apvienība" | "Draudze" | "Baznīca" | "Katoļu baznīcas publisko tiesību persona" | "Diecēze" | "Klosteris" | "Misija" | "Iestāde" | "Nodaļa" | "Savienība" | "Reliģiskas organizācijas uzņēmums" | "Politiskā partija" | "Politisko partiju apvienība" | "Politiska organizācija (partija)" | "Šķīrējtiesa" | "Valsts uzņēmums" | "Pašvaldības uzņēmums" | "Paju sabiedrība" | "Līgumsabiedrība ar pilnu atbildību" | "Sabiedrība ar papildu atbildību" | "Uzņēmējsabiedrības uzņēmums" | "Sabiedriskās organizācijas uzņēmums" | "Sabiedriskā organizācija" | "Vēsturiska forma SPO" | "Vēsturiska forma ASF" | "Vēsturiska forma KOR" | "Vēsturiska forma SAA" | "Vēsturiska forma SPA" | "Vēsturiska forma PRO" | "Cita forma (LV)" | "Interessentskab" | "Kommanditselskab" | "Medarbejderinvesteringsselskab" | "Partrederi" | "Aktieselskab" | "Kommanditaktieselskab/Partnerselskab" | "Anpartsselskab" | "Iværksætterselskab" | "Fonde og andre selvejende institutioner" | "Trust" | "Erhvervsdrivende fond" | "Forening" | "Frivillig forening" | "Andelsselskab (-forening)" | "Andelsselskab med begrænset ansvar" | "Forening/selskab med begrænset ansvar" | "Selskab med begrænset ansvar" | "Forening med begrænset ansvar" | "Europæisk økonomisk firmagruppe" | "Filial af udenlandsk aktieselskab" | "Filial af udenlandsk anpartsselskab" | "Filial af udl. virksomhed m.b.a." | "SCE-selskab" | "Filial af udenlandsk SCE-selskab" | "Filial af anden udenlandsk virksomhed" | "Anden udenlandsk virksomhed" | "Fast forretningssted af EØFG" | "Statslig administrativ enhed" | "Selvstændig offentlig virksomhed" | "Amtskommune" | "Region" | "Primærkommune" | "Folkekirkelige institutioner" | "Enhed under oprettelse" | "Øvrige virksomhedsformer" | "Særlig finansiel virksomhed" | "SE-selskab" | "Filial af SE-selskab" | "Grønlandsk afdeling af udl. virksomhed" | "Anden form (DK)" | "Aksjeselskap" | "Allmennaksjeselskap" | "Europeisk selskap" | "Ansvarlig selskap med solidarisk ansvar" | "Ansvarlig selskap med delt ansvar" | "Kommandittselskap" | "Samvirkeforetak" | "Selskap med begrenset ansvar" | "Boligbyggelag" | "Borettslag" | "Gjensidig forsikringsselskap" | "Sparebank" | "Pensjonskasse" | "Verdipapirfond" | "Stiftelse" | "Forening/lag/innretning" | "Organisasjonsledd" | "Den norske kirke" | "Eierseksjonssameie" | "Tingsrettslig sameie" | "Annen juridisk person" | "Annet foretak ifølge særskilt lov" | "Europeisk økonomisk foretaksgruppe" | "Norskregistrert utenlandsk foretak" | "Utenlandsk enhet" | "Staten" | "Fylkeskommune" | "Kommune" | "Statsforetak" | "Kommunalt foretak" | "Fylkeskommunalt foretak" | "Interkommunalt selskap" | "Administrativ enhet - offentlig sektor" | "Osaühing" | "Aktsiaselts" | "Euroopa äriühing" | "Täisühing" | "Usaldusühing" | "Tulundusühistu" | "Euroopa ühistu" | "Maaparandusühistu" | "Euroopa majandushuviühing" | "Välismaa äriühingu filiaal" | "Mittetulundusühing" | "Korteriühistu" | "Ametiühing" | "Erakond" | "Sihtasutus" | "Kohaliku omavalitsuse asutus" | "Riigiasutus" | "Avalik-õiguslik juriidiline isik" | "Agence commerciale d'État étranger (RCS)" | "Société commerciale étrangère (RCS)" | "Société de caution mutuelle" | "Société coopérative de banque populaire" | "Caisse de crédit maritime mutuel" | "Caisse (fédérale) de crédit mutuel" | "Association coopérative inscrite" | "Caisse d'épargne coopérative" | "Société en nom collectif" | "Société en nom collectif coopérative" | "Société en commandite simple" | "Société en commandite simple coopérative" | "Société en commandite par actions" | "SCA coopérative" | "Société en libre partenariat (SLP)" | "SPFPL SCA" | "SELCA" | "SARL nationale" | "SARL d'économie mixte" | "SARL SICOMI" | "SARL immobilière de gestion" | "SARL SAFER" | "SARL mixte d'intérêt agricole (SMIA)" | "SARL d'intérêt collectif agricole (SICA)" | "SARL d'attribution" | "SARL coopérative de construction" | "SARL coopérative de consommation" | "SARL coopérative artisanale" | "SARL coopérative d'intérêt maritime" | "SARL coopérative de transport" | "SARL coopérative de production (SCOP)" | "SARL union de sociétés coopératives" | "Autre SARL coopérative" | "SPFPL SARL" | "SELARL" | "SARL (s.a.i.)" | "SA à participation ouvrière à CA" | "SA nationale à conseil d'administration" | "SA d'économie mixte à CA" | "Fonds à forme sociétale à CA" | "SA SICOMI à CA" | "SA immobilière d'investissement à CA" | "SA SAFER à CA" | "SA SMIA à CA" | "SA SICA à CA" | "SA d'attribution à CA" | "SA coop. de construction à CA" | "SA de HLM à conseil d'administration" | "SA coop. de production de HLM à CA" | "SA de crédit immobilier à CA" | "SA coop. de consommation à CA" | "SA coop. de commerçants-détaillants à CA" | "SA coop. artisanale à CA" | "SA coop. d'intérêt maritime à CA" | "SA coop. de transport à CA" | "SA SCOP à CA" | "SA union de coopératives à CA" | "Autre SA coopérative à CA" | "SPFPL SA à CA" | "SELAFA à CA" | "SA à conseil d'administration (s.a.i.)" | "SA à participation ouvrière à directoire" | "SA nationale à directoire" | "SA d'économie mixte à directoire" | "Fonds à forme sociétale à directoire" | "SA SICOMI à directoire" | "SA immob. d'investissement à directoire" | "Safer anonyme à directoire" | "SA mixte d'intérêt agricole (SMIA)" | "SA d'intérêt collectif agricole (SICA)" | "SA d'attribution à directoire" | "SA coop. de construction à directoire" | "SA de HLM à directoire" | "SA coop. de production HLM à directoire" | "SA de crédit immobilier à directoire" | "SA coop. de consommation à directoire" | "SA coop. de détaillants à directoire" | "SA coopérative artisanale à directoire" | "SA coop. d'intérêt maritime à directoire" | "SA coopérative de transport à directoire" | "SA SCOP à directoire" | "SA union de coopératives à directoire" | "Autre SA coopérative à directoire" | "SPFPL SA à directoire" | "SELAFA à directoire" | "SA à directoire (s.a.i.)" | "SAS, société par actions simplifiée" | "SPFPL SAS" | "SELAS" | "Société européenne" | "GEIE" | "Groupement d'intérêt économique (GIE)";
         /**
          * RegionCode
          * @enum {string}
          */
-        RegionCode: "DE-BW" | "DE-BY" | "DE-BE" | "DE-BB" | "DE-HB" | "DE-HH" | "DE-HE" | "DE-MV" | "DE-NI" | "DE-NW" | "DE-RP" | "DE-SL" | "DE-SN" | "DE-ST" | "DE-SH" | "DE-TH" | "CH-AG" | "CH-AI" | "CH-AR" | "CH-BE" | "CH-BL" | "CH-BS" | "CH-FR" | "CH-GE" | "CH-GL" | "CH-GR" | "CH-JU" | "CH-LU" | "CH-NE" | "CH-NW" | "CH-OW" | "CH-SG" | "CH-SH" | "CH-SO" | "CH-SZ" | "CH-TG" | "CH-TI" | "CH-UR" | "CH-VD" | "CH-VS" | "CH-ZG" | "CH-ZH" | "AT-1" | "AT-2" | "AT-3" | "AT-4" | "AT-5" | "AT-6" | "AT-7" | "AT-8" | "AT-9" | "GB-E12000001" | "GB-E12000002" | "GB-E12000003" | "GB-E12000004" | "GB-E12000005" | "GB-E12000006" | "GB-E12000007" | "GB-E12000008" | "GB-E12000009" | "GB-W92000004" | "GB-S92000003" | "GB-N92000002" | "IE-CW" | "IE-CN" | "IE-CE" | "IE-CO" | "IE-DL" | "IE-D" | "IE-G" | "IE-KY" | "IE-KE" | "IE-KK" | "IE-LS" | "IE-LM" | "IE-LK" | "IE-LD" | "IE-LH" | "IE-MO" | "IE-MH" | "IE-MN" | "IE-OY" | "IE-RN" | "IE-SO" | "IE-TA" | "IE-WD" | "IE-WH" | "IE-WX" | "IE-WW" | "ES-A" | "ES-AB" | "ES-AL" | "ES-O" | "ES-AV" | "ES-B" | "ES-BA" | "ES-BI" | "ES-BU" | "ES-C" | "ES-CA" | "ES-CC" | "ES-CE" | "ES-CO" | "ES-CR" | "ES-CS" | "ES-CU" | "ES-GC" | "ES-GI" | "ES-GR" | "ES-GU" | "ES-H" | "ES-HU" | "ES-PM" | "ES-J" | "ES-L" | "ES-LE" | "ES-LO" | "ES-LU" | "ES-M" | "ES-MA" | "ES-ML" | "ES-MU" | "ES-NA" | "ES-OR" | "ES-P" | "ES-PO" | "ES-S" | "ES-SA" | "ES-SE" | "ES-SG" | "ES-SO" | "ES-SS" | "ES-T" | "ES-TE" | "ES-TF" | "ES-TO" | "ES-V" | "ES-VA" | "ES-VI" | "ES-Z" | "ES-ZA" | "PL-02" | "PL-04" | "PL-06" | "PL-08" | "PL-10" | "PL-12" | "PL-14" | "PL-16" | "PL-18" | "PL-20" | "PL-22" | "PL-24" | "PL-26" | "PL-28" | "PL-30" | "PL-32" | "CZ-10" | "CZ-20" | "CZ-31" | "CZ-32" | "CZ-41" | "CZ-42" | "CZ-51" | "CZ-52" | "CZ-53" | "CZ-63" | "CZ-64" | "CZ-71" | "CZ-72" | "CZ-80" | "BE-VAN" | "BE-VBR" | "BE-VWV" | "BE-VOV" | "BE-VLI" | "BE-WBR" | "BE-WHT" | "BE-WLG" | "BE-WLX" | "BE-WNA" | "BE-BRU" | "LV-RIX" | "LV-DGV" | "LV-JEL" | "LV-JUR" | "LV-LPX" | "LV-REZ" | "LV-VEN" | "LV-002" | "LV-007" | "LV-111" | "LV-011" | "LV-015" | "LV-016" | "LV-022" | "LV-112" | "LV-026" | "LV-033" | "LV-041" | "LV-042" | "LV-047" | "LV-050" | "LV-052" | "LV-054" | "LV-056" | "LV-058" | "LV-059" | "LV-062" | "LV-067" | "LV-068" | "LV-073" | "LV-077" | "LV-080" | "LV-087" | "LV-088" | "LV-089" | "LV-091" | "LV-094" | "LV-097" | "LV-099" | "LV-101" | "LV-113" | "LV-106" | "DK-81" | "DK-82" | "DK-83" | "DK-84" | "DK-85" | "NO-03" | "NO-11" | "NO-15" | "NO-18" | "NO-21" | "NO-22" | "NO-31" | "NO-32" | "NO-33" | "NO-34" | "NO-39" | "NO-40" | "NO-42" | "NO-46" | "NO-50" | "NO-55" | "NO-56" | "EE-37" | "EE-39" | "EE-45" | "EE-50" | "EE-52" | "EE-56" | "EE-60" | "EE-64" | "EE-68" | "EE-71" | "EE-74" | "EE-79" | "EE-81" | "EE-84" | "EE-87";
+        RegionCode: "DE-BW" | "DE-BY" | "DE-BE" | "DE-BB" | "DE-HB" | "DE-HH" | "DE-HE" | "DE-MV" | "DE-NI" | "DE-NW" | "DE-RP" | "DE-SL" | "DE-SN" | "DE-ST" | "DE-SH" | "DE-TH" | "CH-AG" | "CH-AI" | "CH-AR" | "CH-BE" | "CH-BL" | "CH-BS" | "CH-FR" | "CH-GE" | "CH-GL" | "CH-GR" | "CH-JU" | "CH-LU" | "CH-NE" | "CH-NW" | "CH-OW" | "CH-SG" | "CH-SH" | "CH-SO" | "CH-SZ" | "CH-TG" | "CH-TI" | "CH-UR" | "CH-VD" | "CH-VS" | "CH-ZG" | "CH-ZH" | "AT-1" | "AT-2" | "AT-3" | "AT-4" | "AT-5" | "AT-6" | "AT-7" | "AT-8" | "AT-9" | "GB-E12000001" | "GB-E12000002" | "GB-E12000003" | "GB-E12000004" | "GB-E12000005" | "GB-E12000006" | "GB-E12000007" | "GB-E12000008" | "GB-E12000009" | "GB-W92000004" | "GB-S92000003" | "GB-N92000002" | "IE-CW" | "IE-CN" | "IE-CE" | "IE-CO" | "IE-DL" | "IE-D" | "IE-G" | "IE-KY" | "IE-KE" | "IE-KK" | "IE-LS" | "IE-LM" | "IE-LK" | "IE-LD" | "IE-LH" | "IE-MO" | "IE-MH" | "IE-MN" | "IE-OY" | "IE-RN" | "IE-SO" | "IE-TA" | "IE-WD" | "IE-WH" | "IE-WX" | "IE-WW" | "ES-A" | "ES-AB" | "ES-AL" | "ES-O" | "ES-AV" | "ES-B" | "ES-BA" | "ES-BI" | "ES-BU" | "ES-C" | "ES-CA" | "ES-CC" | "ES-CE" | "ES-CO" | "ES-CR" | "ES-CS" | "ES-CU" | "ES-GC" | "ES-GI" | "ES-GR" | "ES-GU" | "ES-H" | "ES-HU" | "ES-PM" | "ES-J" | "ES-L" | "ES-LE" | "ES-LO" | "ES-LU" | "ES-M" | "ES-MA" | "ES-ML" | "ES-MU" | "ES-NA" | "ES-OR" | "ES-P" | "ES-PO" | "ES-S" | "ES-SA" | "ES-SE" | "ES-SG" | "ES-SO" | "ES-SS" | "ES-T" | "ES-TE" | "ES-TF" | "ES-TO" | "ES-V" | "ES-VA" | "ES-VI" | "ES-Z" | "ES-ZA" | "PL-02" | "PL-04" | "PL-06" | "PL-08" | "PL-10" | "PL-12" | "PL-14" | "PL-16" | "PL-18" | "PL-20" | "PL-22" | "PL-24" | "PL-26" | "PL-28" | "PL-30" | "PL-32" | "CZ-10" | "CZ-20" | "CZ-31" | "CZ-32" | "CZ-41" | "CZ-42" | "CZ-51" | "CZ-52" | "CZ-53" | "CZ-63" | "CZ-64" | "CZ-71" | "CZ-72" | "CZ-80" | "BE-VAN" | "BE-VBR" | "BE-VWV" | "BE-VOV" | "BE-VLI" | "BE-WBR" | "BE-WHT" | "BE-WLG" | "BE-WLX" | "BE-WNA" | "BE-BRU" | "LV-RIX" | "LV-DGV" | "LV-JEL" | "LV-JUR" | "LV-LPX" | "LV-REZ" | "LV-VEN" | "LV-002" | "LV-007" | "LV-111" | "LV-011" | "LV-015" | "LV-016" | "LV-022" | "LV-112" | "LV-026" | "LV-033" | "LV-041" | "LV-042" | "LV-047" | "LV-050" | "LV-052" | "LV-054" | "LV-056" | "LV-058" | "LV-059" | "LV-062" | "LV-067" | "LV-068" | "LV-073" | "LV-077" | "LV-080" | "LV-087" | "LV-088" | "LV-089" | "LV-091" | "LV-094" | "LV-097" | "LV-099" | "LV-101" | "LV-113" | "LV-106" | "DK-81" | "DK-82" | "DK-83" | "DK-84" | "DK-85" | "NO-03" | "NO-11" | "NO-15" | "NO-18" | "NO-21" | "NO-22" | "NO-31" | "NO-32" | "NO-33" | "NO-34" | "NO-39" | "NO-40" | "NO-42" | "NO-46" | "NO-50" | "NO-55" | "NO-56" | "EE-37" | "EE-39" | "EE-45" | "EE-50" | "EE-52" | "EE-56" | "EE-60" | "EE-64" | "EE-68" | "EE-71" | "EE-74" | "EE-79" | "EE-81" | "EE-84" | "EE-87" | "FR-ARA" | "FR-BFC" | "FR-BRE" | "FR-CVL" | "FR-20R" | "FR-GES" | "FR-HDF" | "FR-IDF" | "FR-NOR" | "FR-NAQ" | "FR-OCC" | "FR-PDL" | "FR-PAC" | "FR-971" | "FR-972" | "FR-973" | "FR-974" | "FR-976" | "FR-MF" | "FR-BL" | "FR-PM";
         /**
          * RegisterCourt
          * @enum {string}
@@ -6790,9 +6935,10 @@ export interface components {
          *     | `DK-CVR` | Denmark | Danish Central Business Register (CVR) |
          *     | `NO-ENH` | Norway | Norwegian Register of Legal Entities (Enhetsregisteret) |
          *     | `EE-AR` | Estonia | Registrite ja Infosüsteemide Keskus |
+         *     | `FR-SIREN` | France | Insee (Sirene), INPI (RNE), DILA (BODACC) |
          * @enum {string}
          */
-        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM" | "PL-KRS" | "CZ-VR" | "BE-KBO" | "LV-UR" | "DK-CVR" | "NO-ENH" | "EE-AR";
+        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM" | "PL-KRS" | "CZ-VR" | "BE-KBO" | "LV-UR" | "DK-CVR" | "NO-ENH" | "EE-AR" | "FR-SIREN";
         /**
          * RelatedCompany
          * @description Reference to a related company (parent or subsidiary).
@@ -6895,7 +7041,7 @@ export interface components {
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE" | "FR";
             /**
              * Cpv Award Codes
              * @description CPV (Common Procurement Vocabulary) codes from public-procurement awards.
@@ -8741,7 +8887,7 @@ export interface operations {
                 /** @description Maximum number of suggestions to return. Hard upper bound is 25. */
                 limit?: number;
                 /** @description Restrict all suggestions to one country's company register, as an ISO 3166-1 alpha-2 code from the list of allowed values. Case-insensitive, and country names are accepted as in `/companies/search`; omitted searches all countries. */
-                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE") | null;
+                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE" | "FR") | null;
                 /** @description When `true`, search the German company registers live for the keyword and include any companies not yet known to firmendata, so newly founded companies appear in the suggestions of this same response. Not run when `country` is set to a country other than DE. Adds upstream latency (typically a few seconds) and a higher credit cost. Refresh failures never fail the request — `freshness.realtime_fetching_status` reports the outcome and the local suggestions are returned regardless. */
                 fetch_realtime?: boolean;
             };

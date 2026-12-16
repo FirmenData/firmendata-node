@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.10.0 (2026-12-16)
+
+Regenerated from the updated API contract.
+
+**France**
+
+- French companies are now available through search, autocomplete, company
+  profiles and the feeds. `Country` and `country_code` add `FR`, and
+  `RegisterType` adds `FR-SIREN`. `rechtsform` adds French legal forms such as
+  `'SAS, société par actions simplifiée'` and `'Société en nom collectif'`.
+- Company profiles add `fr_register` (`FrRegisterBlock`) with SIREN, seat
+  SIRET, creation and registration dates, share capital, the commercial court
+  registry, dissolution, dormancy and liquidation dates, corporate purpose,
+  declared domains, NAF activity codes, employee band, enterprise category,
+  ESS and société à mission flags, `prospecting_opt_out`,
+  `partial_diffusion` and `data_as_of`.
+- `region` accepts French region codes such as `'FR-IDF'` for Île-de-France
+  and `'FR-974'` for La Réunion.
+- `InsolvencyCategory` adds French BODACC notice kinds such as
+  `'Ouverture de liquidation judiciaire'`. Legal-status events add `sirene`
+  and `bodacc` to `sources`.
+
+**Also in the contract**
+
+- French company IDs use `FR.` followed by the nine-digit SIREN. The contract
+  documents attribution to Insee’s Sirene directory, INPI’s national register
+  of companies and DILA’s BODACC gazette.
+- For French companies, history returns the legal-status timeline. France
+  supports `details` and `history` subscriptions. Shareholder and
+  beneficial-owner endpoints document `not_applicable` for French companies.
+
 ## 1.9.0 (2026-12-16)
 
 Regenerated from the updated API contract. Additive for code that reads
