@@ -3,8 +3,9 @@
 Official TypeScript/JavaScript client for the [firmendata](https://firmendata.com)
 API — company data from the public registers of Germany, Austria,
 Switzerland, the UK, Ireland, Spain, Poland, Czechia, Belgium, Latvia, Denmark,
-Norway and Estonia: register search, parsed annual financial statements, company
-profiles, register documents, and ownership chains for KYC.
+Norway, Estonia and France. The API offers register search, parsed annual
+financial statements, company profiles, register documents, and ownership
+chains for KYC.
 
 [![npm](https://img.shields.io/npm/v/firmendata)](https://www.npmjs.com/package/firmendata)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -49,7 +50,7 @@ does this for you (see [Retries](#retries)).
 
 Limit suggestions to a country with `fd.autocomplete('siemens', { country: 'DE' })`.
 `country` also accepts `AT`, `CH`, `GB`, `IE`, `ES`, `PL`, `CZ`, `BE`, `LV`,
-`DK`, `NO` and `EE`; omit it to search across countries.
+`DK`, `NO`, `EE` and `FR`. Omit it to search across countries.
 
 Create a key at [firmendata.com](https://firmendata.com/en/developer/api-keys) —
 every account gets 800 free credits every month, plus a one-time
@@ -109,9 +110,10 @@ web presence, connected person or EU public-procurement role; see the
 [filter reference](https://api.firmendata.com/v1/docs#tag/Search).
 
 Use `country: 'DE'`, `'AT'`, `'CH'`, `'GB'`, `'IE'`, `'ES'`, `'PL'`, `'CZ'`,
-`'BE'`, `'LV'`, `'DK'`, `'NO'` or `'EE'` for a single country, `register_type`
-(for example `'IE-CRO'`, `'ES-RM'`, `'CZ-VR'`, `'NO-ENH'` or `'EE-AR'`) for a single register, and
-`canton: ['ZH', 'BE']` for Swiss cantons. `canton` and `bundesland` combine
+`'BE'`, `'LV'`, `'DK'`, `'NO'`, `'EE'` or `'FR'` for a single country.
+Use `register_type` for a single register, such as `'IE-CRO'`, `'ES-RM'`,
+`'CZ-VR'`, `'NO-ENH'`, `'EE-AR'` or `'FR-SIREN'`. Use `canton: ['ZH', 'BE']`
+for Swiss cantons. `canton` and `bundesland` combine
 with OR, and `bundesland` also takes the Austrian states (`'Wien'`, `'Tirol'`,
 …). `rechtsform` also accepts Swiss and Austrian forms such as `'AG (CH)'`,
 `'GmbH (CH)'` and `'GmbH (AT)'`, and `register_court` the Austrian Firmenbuch
@@ -131,11 +133,11 @@ const oslo = await fd.search({ region: ['NO-03'], legal_form_category: ['limited
 
 `sort: 'name'` defaults to ascending. Company profiles, search/list rows and
 autocomplete hits include `country_code` (`'DE'`, `'AT'`, `'CH'`, `'GB'`,
-`'IE'`, `'ES'`, `'PL'`, `'CZ'`, `'BE'`, `'LV'`, `'DK'`, `'NO'` or `'EE'`); search and
-autocomplete hits also include `registered_seat`. `rechtsform` takes the legal
-forms of the other countries as well, such as `'PLC (IE)'`,
-`'Sociedad Limitada'`, `'Společnost s ručením omezeným'`, `'Aksjeselskap'` or
-`'Osaühing'`.
+`'IE'`, `'ES'`, `'PL'`, `'CZ'`, `'BE'`, `'LV'`, `'DK'`, `'NO'`, `'EE'` or
+`'FR'`). Search and autocomplete hits also include `registered_seat`.
+`rechtsform` takes the legal forms of the other countries as well, such as
+`'PLC (IE)'`, `'Sociedad Limitada'`, `'Společnost s ručením omezeným'`,
+`'Aksjeselskap'`, `'Osaühing'` or `'SAS, société par actions simplifiée'`.
 
 `company_size` accepts `['kleinst', 'klein', 'mittelgross']` under § 267 / § 267a
 HGB. Use `company_size: ['kleinst']` for micro companies

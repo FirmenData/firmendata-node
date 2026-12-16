@@ -1,7 +1,7 @@
 /**
  * Official TypeScript/JavaScript client for the firmendata company-data API
  * (Germany, Austria, Switzerland, UK, Ireland, Spain, Poland, Czechia,
- * Belgium, Latvia, Denmark, Norway, Estonia).
+ * Belgium, Latvia, Denmark, Norway, Estonia, France).
  * For server-side use.
  *
  * Autocomplete is free and needs no API key:
