@@ -226,8 +226,23 @@ for (const feed of feeds) {
       id,
       type: feed.type,
       discovered_at: '2026-10-12T12:00:00Z',
-      company: { country: 'DE', name: 'Example GmbH' },
-      links: {},
+      occurred_on: null,
+      insolvency: null,
+      company: {
+        eu_id: null,
+        name: 'Example GmbH',
+        legal_form: null,
+        rechtsform_code: null,
+        city: null,
+        country: 'DE',
+        register_court: null,
+        register_type: null,
+        register_id: null,
+        company_number: null,
+        state: null,
+        nace_code: null,
+      },
+      links: { company: null },
     });
 
     it('passes opaque cursors unchanged and encodes array and scalar filters', async () => {
@@ -430,7 +445,12 @@ describe('document lists', () => {
       object: 'company_document_list',
       eu_id: 'DE B/1103',
       country_code: 'DE',
-      coverage: { object: 'documents_coverage', status: 'available' },
+      coverage: {
+        object: 'documents_coverage',
+        status: 'available',
+        reason: null,
+        external_url: null,
+      },
       freshness: {
         object: 'freshness',
         last_checked_at: '2026-10-01T12:00:00Z',
@@ -485,8 +505,17 @@ describe('document lists', () => {
       object: 'company_document_list',
       eu_id: 'CHE123456789',
       country_code: 'CH',
-      coverage: { object: 'documents_coverage', status: 'not_applicable' },
-      freshness: { object: 'freshness', realtime_fetching_status: 'file_unavailable' },
+      coverage: {
+        object: 'documents_coverage',
+        status: 'not_applicable',
+        reason: null,
+        external_url: null,
+      },
+      freshness: {
+        object: 'freshness',
+        last_checked_at: null,
+        realtime_fetching_status: 'file_unavailable',
+      },
       data: [],
     };
     const { client } = clientWith(() => jsonResponse(200, body));

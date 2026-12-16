@@ -13,7 +13,9 @@ export interface paths {
         };
         /**
          * Get your credit balance
-         * @description Credits left on the account that owns the bearer token, split into the
+         * @description How many credits you have left. Free, even at a balance of 0.
+         *
+         *     Credits left on the account that owns the bearer token, split into the
          *     free monthly allowance (expires at `next_free_reset`) and purchased credits
          *     (never expire). Debits spend the free monthly credits first.
          *
@@ -39,16 +41,18 @@ export interface paths {
         };
         /**
          * Autocomplete suggestions
-         * @description Companies whose name starts with `q`, from a single character, so a search box can suggest from the first keystroke. Exact core-name matches (ignoring legal-form suffixes) come first, then biggest revenue. From three characters, companies whose name contains `q` as a whole word also rank by revenue. A company that publishes no accounts of its own because a parent's consolidated accounts include it (common for German GmbH & Co. KGs) is sized by its group's revenue: among exact matches as if it were its own, otherwise right after the companies with figures of their own — so `Festo` suggests Festo SE & Co. KG first. Use `country` to restrict suggestions to a company register. Each hit carries just enough context — company name and register reference — to pick the right result out of a dropdown. Not meant for programmatic search — use `/companies/search` for that.
+         * @description Suggest companies while someone types a name. Free, and works without an API key.
          *
-         *     **Free without an API key.** This is the only v1 endpoint you can call unauthenticated. Keyless access is rate limited — modestly, and by address — and is intended for trying the API out, for a search box, or for low-volume use. Send an `Authorization: Bearer <key>` header for substantially higher limits; the call still costs 0 credits either way. Respect `Retry-After` on a `429`.
+         *     Companies whose name starts with `q`, from a single character, so a search box can suggest from the first keystroke. Exact core-name matches (ignoring legal-form suffixes) come first, then biggest revenue. From three characters, companies whose name contains `q` as a whole word also rank by revenue. A company that publishes no accounts of its own because a parent's consolidated accounts include it (common for German GmbH & Co. KGs) is sized by its group's revenue: among exact matches as if it were its own, otherwise right after the companies with figures of their own — so `Festo` suggests Festo SE & Co. KG first. Use `country` to restrict suggestions to a company register. Each hit carries just enough context — company name and register reference — to pick the right result out of a dropdown. Not meant for programmatic search — use `/companies/search` for that.
+         *
+         *     **Free without an API key.** This is the only v1 endpoint you can call unauthenticated. Keyless access is rate limited — modestly, and by address — and is intended for trying the API out, for a search box, or for low-volume use. Send an `Authorization: Bearer <key>` header for substantially higher limits; the call still costs 0 credits either way. Respect `Retry-After` on a `429`. A key you do send must be valid: an invalid, revoked or expired key answers `401` rather than falling back to keyless access.
          *
          *     Set `fetch_realtime=true` (with `q` of at least 3 characters) to also search the German company registers live, so companies we do not have yet — including ones registered only days ago — appear in the same response. **`fetch_realtime` requires an API key** and is billed; keyless requests that set it are rejected with `401`.
          *
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. With `fetch_realtime=true`: **5 credits**. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["autocompleteCompanies"];
         put?: never;
@@ -68,7 +72,9 @@ export interface paths {
         };
         /**
          * Advanced search
-         * @description Full-text + filter search over the company registers of every country `country` accepts. Cursor-paginated,
+         * @description Find companies by name and by filters such as country, region, legal form, industry and size.
+         *
+         *     Full-text + filter search over the company registers of every country `country` accepts. Cursor-paginated,
          *     up to 50 hits per page. `total_approx` caps at 10,000 — tighten filters for an
          *     exact count.
          *
@@ -94,7 +100,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **1 credit** per successful call. With `fetch_realtime=true`: **5 credits**. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["searchCompanies"];
         put?: never;
@@ -114,7 +120,8 @@ export interface paths {
         };
         /**
          * Company detail
-         * @description Everything you need to render a company landing page in a single call.
+         * @description The profile of one company in a single call: who it is, where it is registered, who runs it, its
+         *     headline financials, industry and contact details.
          *
          *     - **Identity & registration** — names, legal form, register entry, founding dates, registered address
          *     - **Financial headline** — latest-year revenue, profit, assets, liabilities, equity, employee count
@@ -135,7 +142,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **1 credit** per successful call. With `fetch_realtime=true`: **10 credits**. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getCompanyDetail"];
         put?: never;
@@ -155,7 +162,10 @@ export interface paths {
         };
         /**
          * List a company's register documents (live)
-         * @description List register documents, including older document versions, from a live
+         * @description **Germany (DE) only.** See which official register documents a German company
+         *     has, to download them with `GET /v1/companies/{eu_id}/documents/download`.
+         *
+         *     List register documents, including older document versions, from a live
          *     registry check, reusing a successful check from the last 24 hours.
          *     `freshness.last_checked_at` says when the check ran. A live check typically
          *     takes several seconds when needed.
@@ -179,7 +189,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **5 credits** per successful call. Free for companies outside Germany and when the register is unreachable or lists nothing. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["listCompanyDocuments"];
         put?: never;
@@ -199,7 +209,10 @@ export interface paths {
         };
         /**
          * Download a register document
-         * @description Resolve one register document for the company and return a
+         * @description **Germany (DE) only.** Get a download link for one official register document of a German company,
+         *     such as the current register extract or the shareholder list.
+         *
+         *     Resolve one register document for the company and return a
          *     short-lived presigned download URL alongside its metadata.
          *
          *     - **`file_type`** — required. One of:
@@ -251,7 +264,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **60 credits** per successful call. With `fetch_realtime=true`: **70 credits**. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["downloadCompanyDocument"];
         put?: never;
@@ -271,7 +284,7 @@ export interface paths {
         };
         /**
          * Company financials
-         * @description Multi-year financial profile for one company.
+         * @description A company's filed financial figures, year by year: revenue, profit, balance sheet and employees.
          *
          *     - **Aggregated summary** — latest-year revenue, profit, total assets, total liabilities and equity, and equity
          *     - **Multi-year history** — per fiscal year: top-line metrics plus the top-level balance-sheet and P&L positions (see *Two levels of detail* below)
@@ -351,8 +364,10 @@ export interface paths {
          *     Swiss (CH), Czech (CZ) and Belgian (BE) companies come back without figures
          *     (the empty shape, not charged). Austrian (AT) figures come from the annual
          *     accounts filed with the Firmenbuch, UK (GB) figures from the accounts filed at
-         *     Companies House, and Latvian (LV) and Danish (DK) figures from the annual
-         *     reports their registers publish, each where a company has filed them.
+         *     Companies House, Latvian (LV) and Danish (DK) figures from the annual
+         *     reports their registers publish, and Norwegian (NO) figures from the key
+         *     figures of the annual accounts filed in Norway, each where a company has
+         *     filed them. Amounts are in the currency of the filing (each amount's `currency`).
          *
          *     ### Companies covered by a parent's group accounts
          *
@@ -380,7 +395,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **5 credits** per successful call. With `fetch_realtime=true`: **20 credits**. Free when the company has no financial data on file. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getCompanyFinancials"];
         put?: never;
@@ -400,7 +415,9 @@ export interface paths {
         };
         /**
          * Download a filed annual-accounts file
-         * @description Return a short-lived presigned download URL for one filed annual-accounts file
+         * @description Get the file of one filed annual report (Germany and Austria), as a download link.
+         *
+         *     Return a short-lived presigned download URL for one filed annual-accounts file
          *     (Jahresabschluss, Konzernabschluss) and its metadata.
          *
          *     - **`file_id`** — the `attachment.file_id` of an entry in
@@ -424,7 +441,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **10 credits** per successful call. You pay once per file: a file you bought before, here or on firmendata.com, is free again. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["downloadFinancialDocument"];
         put?: never;
@@ -444,7 +461,11 @@ export interface paths {
         };
         /**
          * Chronological register history
-         * @description Aggregated chronological register-entry history for a company.
+         * @description How a company's register entry changed over time: names, seats, capital, officers and more.
+         *     The full register timeline is available for German and UK companies; elsewhere the legal-status
+         *     timeline (insolvency, liquidation, dissolution).
+         *
+         *     Aggregated chronological register-entry history for a company.
          *
          *     For each kind of change — company name (`names`), seat (`seats`), share
          *     capital (`share_capital`), officers (`board_changes`), business purpose,
@@ -483,7 +504,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **1 credit** per successful call. With `fetch_realtime=true`: **10 credits**. Free when `coverage.status` is not `available`. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getCompanyHistory"];
         put?: never;
@@ -503,7 +524,9 @@ export interface paths {
         };
         /**
          * Shareholder cap table
-         * @description Current shareholder information for supported legal forms.
+         * @description Who holds a company's shares (its cap table), for the legal forms whose registers publish one:
+         *     German GmbH and UG, Austrian GmbH, FlexCo and KG, Swiss GmbH. Other legal forms and countries
+         *     answer `not_applicable` at no cost.
          *
          *     - **Coverage status** — `available` when shareholders are known, `not_applicable` for forms outside coverage, or `not_filed` when a supported form has no list available
          *     - **Shareholders** — each participant with nominal capital and percentage of capital where available
@@ -528,7 +551,7 @@ export interface paths {
          *     structured shareholder list; owners and controllers above 25 % are persons
          *     with significant control, returned by `GET /v1/companies/{eu_id}/ubo`.
          *
-         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK) and Norway (NO):** always `not_applicable`, with the country's reason in
+         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK), Norway (NO) and Estonia (EE):** always `not_applicable`, with the country's reason in
          *     `coverage.reason` (for example, the Irish Companies Registration Office
          *     publishes no shareholder list as open data).
          *
@@ -538,7 +561,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **10 credits** per successful call. With `fetch_realtime=true`: **20 credits**. Free when there is no cap table (`coverage.status` is not `available`). Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getCompanyShareholders"];
         put?: never;
@@ -558,18 +581,16 @@ export interface paths {
         };
         /**
          * Ultimate beneficial owner (UBO) report
-         * @description Walk the company's ownership chain and identify the natural persons
-         *     who ultimately benefit from it.
+         * @description Who ultimately owns or controls a company: the natural persons behind it (beneficial owners),
+         *     found by following its owners up the ownership chain. Available for German companies (from the
+         *     filed shareholder lists) and UK companies (from the register of persons with significant control).
          *
-         *     For every German GmbH/UG encountered in the chain, the latest filed
+         *     **Germany (DE):** for every German GmbH/UG encountered in the chain, the latest filed
          *     Gesellschafterliste is read; recursion stops at natural persons,
          *     foreign organisations, or any organisation without a German
          *     Gesellschafterliste obligation. Each branch carries its direct share
-         *     percentage. Beneficial-owner attribution follows the German
-         *     "all-or-nothing" rule: each link in the chain is independently checked
-         *     against the 25 % control threshold (covering both >50 % majority
-         *     control and >25 % Sperrminorität under the BVA's post-TraFinG
-         *     reading of §3 Abs. 2 Nr. 3 GwG). The share attributed to a UBO is
+         *     percentage. Each link is checked on its own against the 25 % threshold
+         *     (see **Legal basis** below). The share attributed to a UBO is
          *     the share at the final hop into the root — the actual capital stake
          *     the UBO ultimately controls, not the multiplicative product.
          *
@@ -580,8 +601,7 @@ export interface paths {
          *       of the root via direct holdings, controlled chains, or the sum of
          *       both, sorted descending. Empty when no person crosses the threshold
          *       (e.g. ownership diluted across many parties or the chain ends in
-         *       unresolved organisations). Fictional UBO under §3 Abs. 2 S. 5 GwG
-         *       is not surfaced.
+         *       unresolved organisations).
          *     - **Potential beneficial owners** — unresolved organisations whose
          *       summed effective share at the root crosses 25 % under the same
          *       all-or-nothing rule. The natural person(s) controlling each entity
@@ -630,7 +650,7 @@ export interface paths {
          *     **Switzerland (CH) and Austria (AT):** `not_applicable` with
          *     `coverage.reason`; no ownership chain is walked for their companies yet.
          *
-         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK) and Norway (NO):** always `not_applicable` with the country's reason in
+         *     **Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Denmark (DK), Norway (NO) and Estonia (EE):** always `not_applicable` with the country's reason in
          *     `coverage.reason`. Irish beneficial owners, for example, are kept in the
          *     Register of Beneficial Ownership (RBO), closed to general public access since
          *     the ruling of the Court of Justice of the European Union of 22 November 2022.
@@ -674,10 +694,18 @@ export interface paths {
          *     A response with `coverage.status` `not_filed` or `not_applicable` carries no
          *     ownership data and costs no credits.
          *
+         *     ### Legal basis
+         *
+         *     German beneficial-owner attribution follows the "all-or-nothing" rule: each link in the chain is
+         *     independently checked against the 25 % control threshold, covering both >50 % majority control and
+         *     >25 % Sperrminorität (blocking minority) under the BVA's post-TraFinG reading of § 3 Abs. 2 Nr. 3 GwG,
+         *     the German anti-money-laundering act. Fictional beneficial owners under § 3 Abs. 2 S. 5 GwG (the
+         *     managing directors named when no one crosses the threshold) are not returned.
+         *
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **20 credits** per successful call. With `fetch_realtime=true`: **50 credits**. Free when `coverage.status` is `not_filed` or `not_applicable`. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getCompanyUbo"];
         put?: never;
@@ -697,7 +725,9 @@ export interface paths {
         };
         /**
          * Poll insolvency notices (Beta)
-         * @description **Beta.** Poll company events in discovery order. On the first
+         * @description Insolvency notices about companies, as we discover them, one country per call (Germany (DE), Switzerland (CH), Austria (AT), United Kingdom (GB), Ireland (IE), Spain (ES), Poland (PL), Czechia (CZ), Belgium (BE), Latvia (LV), Norway (NO) and Estonia (EE); `country` defaults to DE).
+         *
+         *     **Beta.** Poll company events in discovery order. On the first
          *     call, `since` defaults to the last day; it must be within the last seven days.
          *     Pass `next_cursor` back unchanged, including after an empty page. Cursors
          *     persist across deploys and restarts. A discovery position older than seven
@@ -705,11 +735,11 @@ export interface paths {
          *     Events become available after a short delay. `has_more=true` means continue
          *     paging immediately; otherwise poll again later. The same event may appear
          *     more than once: clients must deduplicate on `id`. Only company information is returned. A page with events costs one
-         *     credit; an empty page costs zero credits. An API key is required. Schuldenruf notices are included only when selected by name. For country=GB, events are the openings of UK insolvency proceedings (creditors' voluntary liquidation, winding-up order, overseas winding up, administration, receivership, company voluntary arrangement, moratorium); a members' voluntary liquidation is solvent and never included.
+         *     credit; an empty page costs zero credits. An API key is required. Schuldenruf notices (Swiss calls to creditors) are included only when selected by name. For country=GB, events are the openings of UK insolvency proceedings (creditors' voluntary liquidation, winding-up order, overseas winding up, administration, receivership, company voluntary arrangement, moratorium); a members' voluntary liquidation is solvent and never included.
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **1 credit** per successful call. An empty page is free. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["pollInsolvencies"];
         put?: never;
@@ -729,7 +759,9 @@ export interface paths {
         };
         /**
          * Poll new companies (Beta)
-         * @description **Beta.** Poll company events in discovery order. On the first
+         * @description Companies newly entered in the registers, as we discover them, for every country of this API.
+         *
+         *     **Beta.** Poll company events in discovery order. On the first
          *     call, `since` defaults to the last day; it must be within the last seven days.
          *     Pass `next_cursor` back unchanged, including after an empty page. Cursors
          *     persist across deploys and restarts. A discovery position older than seven
@@ -741,7 +773,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     **1 credit** per successful call. An empty page is free. Errors cost nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["pollNewCompanies"];
         put?: never;
@@ -770,7 +802,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getLists"];
         put?: never;
@@ -805,7 +837,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getList"];
         put?: never;
@@ -829,7 +861,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["listSubscriptions"];
         put?: never;
@@ -840,13 +872,13 @@ export interface paths {
          *     companies of the other countries support the types their register has data
          *     for (a 422 names the reason otherwise):
          *
-         *     | type | DE | CH | AT | GB | IE | ES | PL | CZ | BE | LV | DK | NO |
-         *     |---|---|---|---|---|---|---|---|---|---|---|---|---|
-         *     | `details` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-         *     | `history` | ✓ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ |
-         *     | `shareholders` | ✓ | ✓ GmbH / Sàrl / Sagl | – | – ² | – | – | – | – | – | – | – | – |
-         *     | `ubo` | ✓ | – | – | ✓ PSC | – | – | – | – | – | – | – | – |
-         *     | `doc_*` | ✓ | – | – | – | – | – | – | – | – | – | – | – |
+         *     | type | DE | CH | AT | GB | IE | ES | PL | CZ | BE | LV | DK | NO | EE |
+         *     |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+         *     | `details` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+         *     | `history` | ✓ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ | ✓ ¹ |
+         *     | `shareholders` | ✓ | ✓ GmbH / Sàrl / Sagl | – | – ² | – | – | – | – | – | – | – | – | – |
+         *     | `ubo` | ✓ | – | – | ✓ PSC | – | – | – | – | – | – | – | – | – |
+         *     | `doc_*` | ✓ | – | – | – | – | – | – | – | – | – | – | – | – |
          *
          *     ¹ Outside Germany `history` carries the legal-status timeline (insolvency,
          *     liquidation, dissolution); fires when a new legal-status event appears.
@@ -952,7 +984,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Charged once, when the subscription is created: **20 credits** to **100 credits** depending on `subscription_type` and `mode` (table under **Credits and costs** in the overview). Checks and deliveries cost nothing more; a refused request costs nothing. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         post: operations["createSubscription"];
         delete?: never;
@@ -974,7 +1006,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getEvent"];
         put?: never;
@@ -998,11 +1030,11 @@ export interface paths {
          * Resend event
          * @description Re-sends a previously delivered webhook event to the subscription's current `webhook_url`. The body is cloned from the stored event verbatim; only `event_id` and `delivered_at` are refreshed so the receiver sees a distinct delivery it can dedupe on. Creates a new event — the original is left untouched.
          *
-         *     Only valid for webhook subscriptions whose original event has a stored `request_body`. Email events, async (poll-only) events, and older events without recorded request bodies return 422 — there's nothing to re-POST.
+         *     Only valid for webhook subscriptions whose original event has a stored `request_body`. Email events, async (poll-only) events, older events without recorded request bodies, and events whose body is withheld (a data-removal rule now applies to the company, or the body passed the 90-day retention) return 422 — there's nothing to re-POST. At most 20 resends per account and UTC day (`429` after that).
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         post: operations["resendEvent"];
         delete?: never;
@@ -1041,27 +1073,33 @@ export interface paths {
          *       is prefixed with `[TEST]`; the body carries an explicit "this is a
          *       test" banner so a human reading the inbox can't mistake it for a
          *       live update. At most 20 test emails per account and UTC day (`429`
-         *       after that). For `doc_*` subscription types the response also
+         *       after that; webhook tests have the same daily quota). For `doc_*` subscription types the response also
          *       attaches a tiny on-the-fly **sample PDF** so the customer's
          *       attachment handling (parse Content-Type, save to disk,
          *       forward to S3, …) can be exercised end to end. In production the
          *       attachment is the real register PDF.
          *
-         *     No retries — this is a fail-fast probe. The receiver's status, error
+         *     No retries — this is a fail-fast probe: the receiver has 10 seconds in
+         *     all to answer, and only the first 512 bytes of its reply are read. The
+         *     receiver's status, error
          *     detail, and the exact bytes / headers / subject / body firmendata
          *     sent are all returned, so you can diff them against your verification
          *     routine offline if your endpoint isn't yet live.
          *
          *     `subscription_type` controls the payload shape, summary copy, and —
          *     for `doc_*` types — the embedded download URL / file metadata block,
-         *     identical to what a real notification carries. `eu_id` is embedded in
-         *     the payload but does **not** need to be known to firmendata.
+         *     identical to what a real notification carries. `eu_id` must name a
+         *     company firmendata serves (`404` otherwise); a lower-case or shortened
+         *     German id is resolved like everywhere else, and the payload carries the
+         *     resolved id.
          *
          *     ## Webhook payload faithfulness
          *
-         *     Top-level `publish_date` and `links` are present on every delivery.
-         *     The per-type `data` block matches a production change delivery for
-         *     the same `subscription_type`:
+         *     The body is the documented `WebhookBody` (the *Subscription
+         *     notification* webhook in this reference) with every top-level key a real
+         *     delivery has, `is_initial` included (always `false` here). The per-type
+         *     `data` block matches a production change delivery for the same
+         *     `subscription_type`:
          *
          *     * Parsed-data types (`details`, `history`, `shareholders`, `ubo`)
          *       deliver the **same response shape as the corresponding
@@ -1207,7 +1245,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         post: operations["testDelivery"];
         delete?: never;
@@ -1229,7 +1267,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["getSubscription"];
         put?: never;
@@ -1240,7 +1278,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         delete: operations["deleteSubscription"];
         options?: never;
@@ -1261,7 +1299,7 @@ export interface paths {
          *
          *     ## Pricing
          *
-         *     See the [pricing page](https://firmendata.com/en/plans) for this endpoint's credit cost.
+         *     Free. Plans and top-ups: [pricing page](https://firmendata.com/en/plans).
          */
         get: operations["listEvents"];
         put?: never;
@@ -1273,7 +1311,48 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    subscriptionEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscription notification (webhook)
+         * @description firmendata POSTs this body to your `webhook_url` when a subscription with
+         *     `notification_type: webhook` finds a change (and once right after creation,
+         *     with `is_initial: true`).
+         *
+         *     **Answer with any 2xx** within 30 seconds; the body of your answer is ignored.
+         *
+         *     **Verify the signature** before trusting the body: compute HMAC-SHA256 of
+         *     `{X-Firmendata-Timestamp}.{raw body}` with the subscription's
+         *     `webhook_secret`, prefix `sha256=`, compare with `X-Firmendata-Signature` in
+         *     constant time, and reject timestamps older than 5 minutes. A sample receiver
+         *     is in *Test delivery* (`POST /v1/subscriptions/test`), which sends this exact
+         *     body signed with a public test secret.
+         *
+         *     **Retries:** a timeout, a network error or a 5xx is retried up to 3 attempts
+         *     in total within a few seconds, with the same `X-Firmendata-Delivery-Id`, body
+         *     and signature — deduplicate on the delivery id. A 3xx (redirects are not
+         *     followed) or 4xx ends the attempt. A delivery that still failed is recorded
+         *     as `delivery_failed` and sent again at the next check.
+         *
+         *     The outcome of every check, delivered or not, is listed by
+         *     `GET /v1/subscriptions/{subscription_id}/events`.
+         */
+        post: operations["subscriptionEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         /**
@@ -1285,7 +1364,7 @@ export interface components {
              * City
              * @description City or municipality.
              */
-            city?: string | null;
+            city: string | null;
             /**
              * Country Code
              * @description ISO 3166-1 alpha-2 country code of the address: `DE`, `CH`, `AT` or `GB`.
@@ -1296,27 +1375,27 @@ export interface components {
              * Federal State
              * @description State the address lies in: the Bundesland for a German address, the canton (official name, e.g. `Zug`, `Genève`) for a Swiss one, the Bundesland (e.g. `Salzburg`) for an Austrian one, the ONS region or nation (e.g. `London`, `Scotland`) for a UK one. Read from the address itself, so it can differ from the canton of a Swiss company's register office (`register_canton`). `null` when the address does not determine it.
              */
-            federal_state?: string | null;
+            federal_state: string | null;
             /**
              * Formatted Display
              * @description Pre-formatted single-line address suitable for display.
              */
-            formatted_display?: string | null;
+            formatted_display: string | null;
             /**
              * House Number
              * @description House number, including any suffix.
              */
-            house_number?: string | null;
+            house_number: string | null;
             /**
              * Latitude
              * @description Latitude in decimal degrees (WGS-84). `null` when geocoding is unavailable.
              */
-            latitude?: number | null;
+            latitude: number | null;
             /**
              * Longitude
              * @description Longitude in decimal degrees (WGS-84). `null` when geocoding is unavailable.
              */
-            longitude?: number | null;
+            longitude: number | null;
             /**
              * Object
              * @description Discriminator. Always `address`.
@@ -1328,12 +1407,12 @@ export interface components {
              * Postal Code
              * @description Postal code (PLZ).
              */
-            postal_code?: string | null;
+            postal_code: string | null;
             /**
              * Street
              * @description Street name.
              */
-            street?: string | null;
+            street: string | null;
         };
         /**
          * AddressEntry
@@ -1347,13 +1426,13 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `address_entry`.
@@ -1371,12 +1450,12 @@ export interface components {
              * Based On Fiscal Year
              * @description Fiscal year of the filing the insights were generated from. The outlook is omitted when this year is two or more years older than `financial_summary.latest_fiscal_year`.
              */
-            based_on_fiscal_year?: number | null;
+            based_on_fiscal_year: number | null;
             /**
              * Generated At
              * @description When the insights were generated (UTC).
              */
-            generated_at?: string | null;
+            generated_at: string | null;
             /**
              * Object
              * @description Discriminator. Always `ai_insights`.
@@ -1385,9 +1464,9 @@ export interface components {
              */
             object: "ai_insights";
             /** @description Forward-looking outlook, localized. Omitted when based on a fiscal year two or more years older than the latest financial statements. */
-            outlook?: components["schemas"]["LocalizedText"] | null;
+            outlook: components["schemas"]["LocalizedText"] | null;
             /** @description One-paragraph company summary, localized. */
-            summary?: components["schemas"]["LocalizedText"] | null;
+            summary: components["schemas"]["LocalizedText"] | null;
         };
         /**
          * ArticlesEntry
@@ -1404,25 +1483,25 @@ export interface components {
              * Document Date
              * @description Date of the document or resolution.
              */
-            document_date?: string | null;
+            document_date: string | null;
             /**
              * Document Type
              * @description Document as filed: `Satzung`, `Gesellschaftsvertrag` or `Statut`.
              * @example Gesellschaftsvertrag
              */
-            document_type?: string | null;
+            document_type: string | null;
             /**
              * Entry Date
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `articles_entry`.
@@ -1440,13 +1519,13 @@ export interface components {
              * Company Number
              * @description UK Companies House company number (8 characters, leading zeros kept). Null outside the UK.
              */
-            company_number?: string | null;
+            company_number: string | null;
             /**
              * Country Code
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
             /**
              * Display Name
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
@@ -1454,7 +1533,7 @@ export interface components {
             display_name: string;
             /**
              * Eu Id
-             * @description firmendata company identifier.
+             * @description The company id: pass it to the `/v1/companies/{eu_id}` endpoints.
              */
             eu_id: string;
             /**
@@ -1474,35 +1553,35 @@ export interface components {
              * @description Swiss companies only: two-letter code of the canton whose commercial register keeps the entry (e.g. `VD`). `null` for every other country.
              * @example VD
              */
-            register_canton?: string | null;
+            register_canton: string | null;
             /**
              * Register Court
              * @description Registering court (Registergericht, Firmenbuchgericht) for German and Austrian companies; the jurisdiction (England and Wales, Scotland or Northern Ireland) for UK companies; for Swiss companies, the full name of the canton whose register office keeps the entry (e.g. `Vaud`).
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Register entry number (digits only). Combine with `register_type` for a full reference. `null` for UK companies (their company number is in `eu_id`).
              * @example 12345
              */
-            register_number?: number | null;
+            register_number: number | null;
             /**
              * Register Type
              * @description Register type code (e.g. `HRB`, `HRA`, `GnR`, `PR`, `VR`, `CH-HR`, `AT-FB`, `GB-CR`).
              */
-            register_type?: string | null;
+            register_type: string | null;
             /**
              * Registered Seat
              * @description Registered seat as filed (may include district).
              * @example München
              */
-            registered_seat?: string | null;
+            registered_seat: string | null;
             /**
              * Uid
              * @description Swiss companies only: the Unternehmens-Identifikationsnummer in its official format. `null` for every other country.
              * @example CHE-105.909.036
              */
-            uid?: string | null;
+            uid: string | null;
         };
         /**
          * AutocompleteResponse
@@ -1513,16 +1592,16 @@ export interface components {
              * Data
              * @description Suggestion hits ordered by match relevance.
              */
-            data?: components["schemas"]["AutocompleteHit"][];
+            data: components["schemas"]["AutocompleteHit"][];
             /**
              * Filters Echo
              * @description The effective filter values applied to this query, echoed back for client convenience.
              */
-            filters_echo?: {
+            filters_echo: {
                 [key: string]: unknown;
             };
             /** @description Outcome of the `fetch_realtime` register search for this request. `last_checked_at` is always `null` here — the suggestions span many companies, so no single slice timestamp applies. */
-            freshness?: components["schemas"]["Freshness"];
+            freshness: components["schemas"]["Freshness"];
             /**
              * Object
              * @description Discriminator. Always `list`.
@@ -1531,7 +1610,7 @@ export interface components {
              */
             object: "list";
             /** @description Pagination metadata for this page. */
-            pagination?: components["schemas"]["PaginationInfo"];
+            pagination: components["schemas"]["PaginationInfo"];
         };
         /**
          * BalanceSheetPositions
@@ -1546,37 +1625,37 @@ export interface components {
          */
         BalanceSheetPositions: {
             /** @description Kapitalrücklage (within Eigenkapital). */
-            capital_reserves?: components["schemas"]["Money"] | null;
+            capital_reserves: components["schemas"]["Money"] | null;
             /** @description Kassenbestand, Bundesbankguthaben, Guthaben bei Kreditinstituten und Schecks. */
-            cash?: components["schemas"]["Money"] | null;
+            cash: components["schemas"]["Money"] | null;
             /** @description Umlaufvermögen. */
-            current_assets?: components["schemas"]["Money"] | null;
+            current_assets: components["schemas"]["Money"] | null;
             /** @description Passive Rechnungsabgrenzungsposten. */
-            deferred_income?: components["schemas"]["Money"] | null;
+            deferred_income: components["schemas"]["Money"] | null;
             /** @description Aktive latente Steuern. */
-            deferred_tax_assets?: components["schemas"]["Money"] | null;
+            deferred_tax_assets: components["schemas"]["Money"] | null;
             /** @description Passive latente Steuern. */
-            deferred_tax_liabilities?: components["schemas"]["Money"] | null;
+            deferred_tax_liabilities: components["schemas"]["Money"] | null;
             /** @description Nicht durch Eigenkapital gedeckter Fehlbetrag (shown on the assets side when equity is negative). */
-            deficit_not_covered_by_equity?: components["schemas"]["Money"] | null;
+            deficit_not_covered_by_equity: components["schemas"]["Money"] | null;
             /** @description Eigenkapital. */
-            equity?: components["schemas"]["Money"] | null;
+            equity: components["schemas"]["Money"] | null;
             /** @description Finanzanlagen (within Anlagevermögen). */
-            financial_assets?: components["schemas"]["Money"] | null;
+            financial_assets: components["schemas"]["Money"] | null;
             /** @description Anlagevermögen. */
-            fixed_assets?: components["schemas"]["Money"] | null;
+            fixed_assets: components["schemas"]["Money"] | null;
             /** @description Immaterielle Vermögensgegenstände (within Anlagevermögen). */
-            intangible_assets?: components["schemas"]["Money"] | null;
+            intangible_assets: components["schemas"]["Money"] | null;
             /** @description Vorräte (within Umlaufvermögen). */
-            inventories?: components["schemas"]["Money"] | null;
+            inventories: components["schemas"]["Money"] | null;
             /** @description Verbindlichkeiten. */
-            liabilities?: components["schemas"]["Money"] | null;
+            liabilities: components["schemas"]["Money"] | null;
             /** @description Verbindlichkeiten gegenüber verbundenen Unternehmen. */
-            liabilities_to_affiliates?: components["schemas"]["Money"] | null;
+            liabilities_to_affiliates: components["schemas"]["Money"] | null;
             /** @description Verbindlichkeiten gegenüber Kreditinstituten. */
-            liabilities_to_banks?: components["schemas"]["Money"] | null;
+            liabilities_to_banks: components["schemas"]["Money"] | null;
             /** @description Verbindlichkeiten gegenüber Gesellschaftern. */
-            liabilities_to_shareholders?: components["schemas"]["Money"] | null;
+            liabilities_to_shareholders: components["schemas"]["Money"] | null;
             /**
              * Object
              * @description Discriminator. Always `balance_sheet_positions`.
@@ -1585,33 +1664,33 @@ export interface components {
              */
             object: "balance_sheet_positions";
             /** @description Sonstige Verbindlichkeiten. */
-            other_liabilities?: components["schemas"]["Money"] | null;
+            other_liabilities: components["schemas"]["Money"] | null;
             /** @description Sonstige Rückstellungen. */
-            other_provisions?: components["schemas"]["Money"] | null;
+            other_provisions: components["schemas"]["Money"] | null;
             /** @description Rückstellungen für Pensionen und ähnliche Verpflichtungen. */
-            pension_provisions?: components["schemas"]["Money"] | null;
+            pension_provisions: components["schemas"]["Money"] | null;
             /** @description Aktive Rechnungsabgrenzungsposten. */
-            prepaid_expenses?: components["schemas"]["Money"] | null;
+            prepaid_expenses: components["schemas"]["Money"] | null;
             /** @description Rückstellungen. */
-            provisions?: components["schemas"]["Money"] | null;
+            provisions: components["schemas"]["Money"] | null;
             /** @description Forderungen und sonstige Vermögensgegenstände (within Umlaufvermögen). */
-            receivables?: components["schemas"]["Money"] | null;
+            receivables: components["schemas"]["Money"] | null;
             /** @description Gewinnrücklagen (within Eigenkapital). */
-            revenue_reserves?: components["schemas"]["Money"] | null;
+            revenue_reserves: components["schemas"]["Money"] | null;
             /** @description Wertpapiere des Umlaufvermögens. */
-            securities?: components["schemas"]["Money"] | null;
+            securities: components["schemas"]["Money"] | null;
             /** @description Gezeichnetes Kapital (within Eigenkapital). */
-            subscribed_capital?: components["schemas"]["Money"] | null;
+            subscribed_capital: components["schemas"]["Money"] | null;
             /** @description Sachanlagen (within Anlagevermögen). */
-            tangible_assets?: components["schemas"]["Money"] | null;
+            tangible_assets: components["schemas"]["Money"] | null;
             /** @description Steuerrückstellungen. */
-            tax_provisions?: components["schemas"]["Money"] | null;
+            tax_provisions: components["schemas"]["Money"] | null;
             /** @description Summe Aktiva — the balance-sheet total from the assets side. */
-            total_assets?: components["schemas"]["Money"] | null;
+            total_assets: components["schemas"]["Money"] | null;
             /** @description Summe Passiva — the balance-sheet total from the liabilities-and-equity side. */
-            total_liabilities_and_equity?: components["schemas"]["Money"] | null;
+            total_liabilities_and_equity: components["schemas"]["Money"] | null;
             /** @description Verbindlichkeiten aus Lieferungen und Leistungen. */
-            trade_payables?: components["schemas"]["Money"] | null;
+            trade_payables: components["schemas"]["Money"] | null;
         };
         /**
          * BeLegalForm
@@ -1623,13 +1702,13 @@ export interface components {
              * @description The French abbreviation.
              * @example SRL
              */
-            abbreviation_fr?: string | null;
+            abbreviation_fr: string | null;
             /**
              * Abbreviation Nl
              * @description The Dutch abbreviation.
              * @example BV
              */
-            abbreviation_nl?: string | null;
+            abbreviation_nl: string | null;
             /**
              * Code
              * @description The register's three-digit legal-form code.
@@ -1641,25 +1720,25 @@ export interface components {
              * @description The official German name.
              * @example Gesellschaft mit beschränkter Haftung
              */
-            name_de?: string | null;
+            name_de: string | null;
             /**
              * Name En
              * @description The official English name.
              * @example Private limited company
              */
-            name_en?: string | null;
+            name_en: string | null;
             /**
              * Name Fr
              * @description The official French name.
              * @example Société à responsabilité limitée
              */
-            name_fr?: string | null;
+            name_fr: string | null;
             /**
              * Name Nl
              * @description The official Dutch name.
              * @example Besloten Vennootschap
              */
-            name_nl?: string | null;
+            name_nl: string | null;
             /**
              * Object
              * @description Discriminator. Always `be_legal_form`.
@@ -1691,7 +1770,7 @@ export interface components {
              * @description The English title of its NACE class; `null` when not known.
              * @example Computer programming activities
              */
-            title?: string | null;
+            title: string | null;
             /**
              * Version
              * @description The NACE-BEL edition: `2025` (NACE Rev. 2.1), `2008` (NACE Rev. 2) or `2003`.
@@ -1711,12 +1790,12 @@ export interface components {
              * Data As Of
              * @description Date of the register data these facts were read from.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Ended On
              * @description Date the company stopped; `null` unless deleted.
              */
-            ended_on?: string | null;
+            ended_on: string | null;
             /**
              * Enterprise Number
              * @description The enterprise number, dotted.
@@ -1731,23 +1810,23 @@ export interface components {
              */
             establishments: number;
             /** @description The legal form as filed; differs from `legal_form` for a company that has not adapted its articles to the 2019 Companies Code. */
-            filed_legal_form?: components["schemas"]["BeLegalForm"] | null;
+            filed_legal_form: components["schemas"]["BeLegalForm"] | null;
             /**
              * Juridical Situation
              * @description The official English description of that situation.
              * @example Normal situation
              */
-            juridical_situation?: string | null;
+            juridical_situation: string | null;
             /**
              * Juridical Situation Code
              * @description The register's three-digit juridical situation code (`000` normal, `012` voluntary liquidation, `050` bankruptcy, …).
              * @example 000
              */
-            juridical_situation_code?: string | null;
+            juridical_situation_code: string | null;
             /** @description The legal form as it reads today under the 2019 Companies Code (an old `BVBA / SPRL` reads as `BV / SRL`); the form as filed when the register states no reading. */
-            legal_form?: components["schemas"]["BeLegalForm"] | null;
+            legal_form: components["schemas"]["BeLegalForm"] | null;
             /** @description The main activity; `null` when none is recorded. */
-            main_activity?: components["schemas"]["BeMainActivity"] | null;
+            main_activity: components["schemas"]["BeMainActivity"] | null;
             /**
              * Object
              * @description Discriminator. Always `be_register`.
@@ -1759,22 +1838,22 @@ export interface components {
              * Replaced By
              * @description The enterprise number that replaced this one (a closed duplicate number), dotted.
              */
-            replaced_by?: string | null;
+            replaced_by: string | null;
             /**
              * Seat Country
              * @description ISO 3166-1 alpha-2 country of the registered seat when it is outside Belgium; null for a Belgian seat
              */
-            seat_country?: string | null;
+            seat_country: string | null;
             /**
              * Situation Since
              * @description Date the juridical situation started; `null` when not known.
              */
-            situation_since?: string | null;
+            situation_since: string | null;
             /**
              * Started On
              * @description The register's start date (for a legal person, its founding).
              */
-            started_on?: string | null;
+            started_on: string | null;
             /**
              * Status
              * @description The company's status: `active`, `in_liquidation` (a solvent or court-ordered liquidation), `insolvent` (bankruptcy or judicial reorganisation), `dissolved` or `deleted` (stopped and removed from the register).
@@ -1786,7 +1865,7 @@ export interface components {
              * Status Since
              * @description Date the status took effect; `null` for an active company or when not known.
              */
-            status_since?: string | null;
+            status_since: string | null;
         };
         /**
          * BeneficialOwner
@@ -1802,7 +1881,7 @@ export interface components {
              * Control Types
              * @description UK (GB) companies only: how this person controls the root, from the natures of control filed on the links into the root — `shares`, `voting_rights`, `appoints_directors` (the right to appoint or remove the majority of the board), `significant_influence` (significant influence or control). `null` for companies outside the UK.
              */
-            control_types?: ("shares" | "voting_rights" | "appoints_directors" | "significant_influence")[] | null;
+            control_types: ("shares" | "voting_rights" | "appoints_directors" | "significant_influence")[] | null;
             /**
              * Effective Share Percent
              * @description Capital share of the root attributable to this person. For direct holdings, the sum of their direct positions. For indirect holdings, the share at the final hop into the root (the company directly held by the root that this person ultimately controls); when reached via several distinct branches, the sum of those branches' root-edge shares. **Not** a multiplicative product — German UBO law treats every controlling link as 100 % pass-through. Always strictly greater than 25, except for UK (GB) companies: there every person with significant control is a beneficial owner, and the value is a **lower bound derived from the share bands**, not a percentage — the sum of the bands' lower bounds (25, 50 or 75), so an owner of 75–100 % reads 75; 0 when control is through voting rights, board appointments or influence only. Read `share_band` and `control_types` for UK owners.
@@ -1826,18 +1905,18 @@ export interface components {
              * Share Band
              * @description UK (GB) companies only: the strongest share band of the links into the root through which this person controls it (`25-50`, `50-75`, `75-100`, or `over-25` for an overseas entity). `null` when that control is not held through shares, and for companies outside the UK.
              */
-            share_band?: ("25-50" | "50-75" | "75-100" | "over-25") | null;
+            share_band: ("25-50" | "50-75" | "75-100" | "over-25") | null;
         };
         /**
          * BilanzAttachment
-         * @description Reference to the filed Bilanz PDF.
+         * @description The file of a filed annual report (Bilanz): HTML, XHTML, XML or PDF.
          */
         BilanzAttachment: {
             /**
              * Content Type
              * @description Media type of the stored file (`text/html`, `application/xhtml+xml`, `application/xml`, `application/pdf`, `application/zip`), when known.
              */
-            content_type?: string | null;
+            content_type: string | null;
             /**
              * Downloadable
              * @description Whether the download endpoint serves this file: the company's country offers annual-accounts files (DE, AT) and the file is stored in a known format.
@@ -1848,7 +1927,7 @@ export interface components {
              * Fetched At
              * @description When firmendata last fetched the file.
              */
-            fetched_at?: string | null;
+            fetched_at: string | null;
             /**
              * File Id
              * @description firmendata file identifier. When `downloadable` is true, download the file with `GET /v1/companies/{eu_id}/financials/documents/{file_id}/download`.
@@ -1858,17 +1937,17 @@ export interface components {
              * File Name
              * @description File name as published, without extension; the download's `file_name` adds it.
              */
-            file_name?: string | null;
+            file_name: string | null;
             /**
              * File Size Bytes
              * @description File size in bytes, when known.
              */
-            file_size_bytes?: number | null;
+            file_size_bytes: number | null;
             /**
              * File Type
              * @description Attachment kind (`annual_report_pdf`, `consolidated_report_pdf`, `combined_report_pdf`). The names are historical: the file's format is `content_type`, often HTML or XML.
              */
-            file_type?: string | null;
+            file_type: string | null;
             /**
              * Object
              * @description Discriminator. Always `bilanz_attachment`.
@@ -1880,7 +1959,7 @@ export interface components {
              * Public Name
              * @description Display name of the file.
              */
-            public_name?: string | null;
+            public_name: string | null;
         };
         /**
          * BoardChange
@@ -1898,13 +1977,13 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `board_change`.
@@ -1913,22 +1992,22 @@ export interface components {
              */
             object: "board_change";
             /** @description Organisation, when applicable. */
-            organization?: components["schemas"]["OrganizationRef"] | null;
+            organization: components["schemas"]["OrganizationRef"] | null;
             /** @description Natural person, when applicable. */
-            person?: components["schemas"]["Person"] | null;
+            person: components["schemas"]["Person"] | null;
             /**
              * Reason
              * @description Why a `departed` member left, when the register implies it. `dissolution`: the member held office until the company was dissolved. Null otherwise.
              */
-            reason?: "dissolution" | null;
+            reason: "dissolution" | null;
             /** @description Representation power, when the entry states it. */
-            representation?: components["schemas"]["BoardRepresentation"] | null;
+            representation: components["schemas"]["BoardRepresentation"] | null;
             /**
              * Role
              * @description Role as filed.
              * @example Geschäftsführer
              */
-            role?: string | null;
+            role: string | null;
         };
         /**
          * BoardMember
@@ -1939,7 +2018,7 @@ export interface components {
              * Appointed Date
              * @description Date of the entry that first records this member in the role. For a company whose extract starts with a transfer this is the transfer date, not necessarily the appointment.
              */
-            appointed_date?: string | null;
+            appointed_date: string | null;
             /**
              * Object
              * @description Discriminator. Always `board_member`.
@@ -1948,17 +2027,17 @@ export interface components {
              */
             object: "board_member";
             /** @description Organisation holding the role, when applicable. */
-            organization?: components["schemas"]["OrganizationRef"] | null;
+            organization: components["schemas"]["OrganizationRef"] | null;
             /** @description Natural person, when applicable. */
-            person?: components["schemas"]["Person"] | null;
+            person: components["schemas"]["Person"] | null;
             /** @description Representation power, when the entry states it. */
-            representation?: components["schemas"]["BoardRepresentation"] | null;
+            representation: components["schemas"]["BoardRepresentation"] | null;
             /**
              * Role
              * @description Role as filed.
              * @example Vorstand
              */
-            role?: string | null;
+            role: string | null;
         };
         /**
          * BoardRepresentation
@@ -1987,7 +2066,7 @@ export interface components {
              * Joint With
              * @description Who the joint representation is with, when the entry names it.
              */
-            joint_with?: string | null;
+            joint_with: string | null;
             /**
              * Object
              * @description Discriminator. Always `board_representation`.
@@ -2011,19 +2090,19 @@ export interface components {
              * Branches
              * @description Branches (Zweigniederlassungen) as listed by this entry.
              */
-            branches?: components["schemas"]["HistoryBranch"][];
+            branches: components["schemas"]["HistoryBranch"][];
             /**
              * Entry Date
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `branch_entry`.
@@ -2047,7 +2126,7 @@ export interface components {
              * Business Branches
              * @description Reported business segments and their revenue split.
              */
-            business_branches?: components["schemas"]["BusinessBranch"][];
+            business_branches: components["schemas"]["BusinessBranch"][];
             /**
              * Object
              * @description Discriminator. Always `company_business`.
@@ -2059,17 +2138,17 @@ export interface components {
              * Opportunity Keywords
              * @description Opportunity indicators mentioned in management reports.
              */
-            opportunity_keywords?: string[];
+            opportunity_keywords: string[];
             /**
              * Products
              * @description Products and services described in filings.
              */
-            products?: string[];
+            products: string[];
             /**
              * Risk Keywords
              * @description Risk indicators mentioned in management reports.
              */
-            risk_keywords?: string[];
+            risk_keywords: string[];
         };
         /**
          * BusinessBranch
@@ -2092,22 +2171,22 @@ export interface components {
              * Parent Name
              * @description Parent branch name, when nested.
              */
-            parent_name?: string | null;
+            parent_name: string | null;
             /**
              * Percentage Of Total
              * @description Branch share of total revenue (0–100).
              */
-            percentage_of_total?: number | null;
+            percentage_of_total: number | null;
             /**
              * Revenue
              * @description Revenue attributed to this branch in `revenue_unit`.
              */
-            revenue?: number | null;
+            revenue: number | null;
             /**
              * Revenue Unit
              * @description Unit/scale label for `revenue`.
              */
-            revenue_unit?: string | null;
+            revenue_unit: string | null;
         };
         /**
          * Canton
@@ -2122,7 +2201,7 @@ export interface components {
             /** @description Share capital (Stamm-/Grundkapital) after this entry. */
             amount: components["schemas"]["Money"];
             /** @description Difference to the previous capital entry. `null` for the first. */
-            change?: components["schemas"]["Money"] | null;
+            change: components["schemas"]["Money"] | null;
             /**
              * Change Type
              * @description How the capital changed, as the entry describes it.
@@ -2134,13 +2213,13 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `capital_entry`.
@@ -2164,12 +2243,12 @@ export interface components {
              * Parent
              * @description The enclosing area, when published (a local authority's region).
              */
-            parent?: string | null;
+            parent: string | null;
             /**
              * Type
              * @description `Region`, `Country` or `Local Authority`.
              */
-            type?: string | null;
+            type: string | null;
         };
         /**
          * CharityBlock
@@ -2184,9 +2263,9 @@ export interface components {
              * Activities
              * @description The charity's own description of its activities.
              */
-            activities?: string | null;
+            activities: string | null;
             /** Areas Of Operation */
-            areas_of_operation?: components["schemas"]["CharityAreaOfOperation"][];
+            areas_of_operation: components["schemas"]["CharityAreaOfOperation"][];
             /**
              * Attribution
              * @description Licence and source statement to display with this data (Open Government Licence v3.0).
@@ -2204,9 +2283,9 @@ export interface components {
              * @description Charity Commission type, e.g. `Charitable company`.
              * @example Charitable company
              */
-            charity_type?: string | null;
+            charity_type: string | null;
             /** Classifications */
-            classifications?: components["schemas"]["CharityClassification"][];
+            classifications: components["schemas"]["CharityClassification"][];
             /**
              * Data As Of
              * Format: date
@@ -2217,26 +2296,26 @@ export interface components {
              * Financial History
              * @description Up to five financial periods, newest first.
              */
-            financial_history?: components["schemas"]["CharityFinancialYear"][];
+            financial_history: components["schemas"]["CharityFinancialYear"][];
             /**
              * In Administration
              * @description `true` when the charity is in administration.
              */
-            in_administration?: boolean | null;
+            in_administration: boolean | null;
             /**
              * Insolvent
              * @description `true` when the Charity Commission flags the charity as insolvent.
              */
-            insolvent?: boolean | null;
+            insolvent: boolean | null;
             /** @description Gross charity expenditure (GBP) of the latest financial period. */
-            latest_gross_expenditure?: components["schemas"]["Money"] | null;
+            latest_gross_expenditure: components["schemas"]["Money"] | null;
             /** @description Gross charity income (GBP) of the latest financial period. Not turnover. */
-            latest_gross_income?: components["schemas"]["Money"] | null;
+            latest_gross_income: components["schemas"]["Money"] | null;
             /**
              * Latest Period End
              * @description End of the latest financial period on the register.
              */
-            latest_period_end?: string | null;
+            latest_period_end: string | null;
             /**
              * Name
              * @description Charity name as registered with the Charity Commission.
@@ -2253,7 +2332,7 @@ export interface components {
              * Registered At
              * @description Date the charity was registered.
              */
-            registered_at?: string | null;
+            registered_at: string | null;
             /**
              * Registered Charity Number
              * @description Registered charity number.
@@ -2264,12 +2343,12 @@ export interface components {
              * Removed At
              * @description Date the charity was removed from the register.
              */
-            removed_at?: string | null;
+            removed_at: string | null;
             /**
              * Reporting Status
              * @description Annual-return reporting status as published, e.g. `Submission Received`, `Submission Overdue`.
              */
-            reporting_status?: string | null;
+            reporting_status: string | null;
             /**
              * Source Url
              * @description The charity's page on the Register of Charities.
@@ -2292,13 +2371,13 @@ export interface components {
              * @description Charity Commission classification code.
              * @example 101
              */
-            code?: number | null;
+            code: number | null;
             /**
              * Description
              * @description Classification label as published.
              * @example Education/training
              */
-            description?: string | null;
+            description: string | null;
             /**
              * Type
              * @description `What` (purposes), `Who` (beneficiaries) or `How` (activities).
@@ -2312,9 +2391,9 @@ export interface components {
          */
         CharityFinancialYear: {
             /** @description Total gross expenditure of the charity for the period (GBP). `null` when not reported or suppressed. */
-            gross_expenditure?: components["schemas"]["Money"] | null;
+            gross_expenditure: components["schemas"]["Money"] | null;
             /** @description Total gross income of the charity for the period (GBP), as filed with the Charity Commission. This is charity income (donations, grants, charitable activities, trading, investments), **not turnover**: it is never reported as `revenue`. `null` when not reported or suppressed. */
-            gross_income?: components["schemas"]["Money"] | null;
+            gross_income: components["schemas"]["Money"] | null;
             /**
              * Object
              * @description Discriminator. Always `charity_financial_year`.
@@ -2332,7 +2411,7 @@ export interface components {
              * Period Start
              * @description First day of the financial period.
              */
-            period_start?: string | null;
+            period_start: string | null;
             /**
              * Suppressed
              * @description `true` when the Charity Commission withholds this period's figures from the public register.
@@ -2358,12 +2437,12 @@ export interface components {
              * Title De
              * @description Official German title, when available.
              */
-            title_de?: string | null;
+            title_de: string | null;
             /**
              * Title En
              * @description Official English title, when available.
              */
-            title_en?: string | null;
+            title_en: string | null;
         };
         /** ClassificationRepresentation */
         ClassificationRepresentation: {
@@ -2371,7 +2450,7 @@ export interface components {
              * Codes
              * @description Corresponding codes using the official Destatis (WZ 2008 ↔ WZ 2025) and Eurostat (NACE Rev. 2 ↔ Rev. 2.1) correspondence tables and Eurostat's NACE Rev. 2 ↔ ISIC Rev. 4 table.
              */
-            codes?: components["schemas"]["ClassificationCode"][];
+            codes: components["schemas"]["ClassificationCode"][];
             /**
              * Object
              * @description Discriminator. Always `classification_representation`.
@@ -2393,7 +2472,7 @@ export interface components {
         };
         /**
          * CompanyDetail
-         * @description Hero detail profile returned by `GET /v1/companies/{eu_id}`.
+         * @description The company profile returned by `GET /v1/companies/{eu_id}`.
          *
          *     Every block is populated on every response — no `expand[]` opt-in.
          *     Heavy historic data (financial history, employee history, parent/
@@ -2402,40 +2481,40 @@ export interface components {
          */
         CompanyDetail: {
             /** @description Registered seat address. */
-            address?: components["schemas"]["Address"] | null;
+            address: components["schemas"]["Address"] | null;
             /** @description Company summary and outlook, localized. `null` when no company insights are available for this company. */
-            ai_insights?: components["schemas"]["AiInsightsBlock"] | null;
+            ai_insights: components["schemas"]["AiInsightsBlock"] | null;
             /**
              * Attribution
              * @description Required attribution for this company's data; display it wherever you show the data.
              */
-            attribution?: string | null;
+            attribution: string | null;
             /**
              * Auditors
              * @description The company's statutory auditor where the register names one (Switzerland)
              */
-            auditors?: components["schemas"]["Member"][];
+            auditors: components["schemas"]["Member"][];
             /**
              * Authorised Signatories
              * @description Persons authorised to sign for the company without being on the management board (German/Austrian Prokura, Swiss Zeichnungsberechtigte)
              */
-            authorised_signatories?: components["schemas"]["Member"][];
+            authorised_signatories: components["schemas"]["Member"][];
             /** @description The company's facts from the Belgian Crossroads Bank for Enterprises: enterprise number, legal form as it reads today and as filed, juridical situation and its date, status, start date, number of establishments, main activity and a replacing number. `null` unless the company is a Belgian (BE) company. Source: FPS Economy, KBO/BCE open data. */
-            be_register?: components["schemas"]["BeRegisterBlock"] | null;
+            be_register: components["schemas"]["BeRegisterBlock"] | null;
             /** @description Business profile (products, segments, keywords). `null` when no products, segments, or keywords are available. */
-            business_info?: components["schemas"]["BusinessBlock"] | null;
+            business_info: components["schemas"]["BusinessBlock"] | null;
             /**
              * Business Purpose
              * @description The register's statement of the company's objects (Gegenstand / Zweck), as filed. Null for UK companies: Companies House publishes none.
              */
-            business_purpose?: string | null;
+            business_purpose: string | null;
             /** @description The company's entry in the Register of Charities of the Charity Commission for England and Wales, with gross charity income and expenditure by financial year (not turnover). `null` unless the company is a UK (GB) registered charity. Contains public sector information licensed under the Open Government Licence v3.0. */
-            charity?: components["schemas"]["CharityBlock"] | null;
+            charity: components["schemas"]["CharityBlock"] | null;
             /**
              * Company Number
              * @description UK Companies House company number (8 characters, leading zeros kept), the Irish Companies Registration Office (CRO) company number (without leading zeros), the Spanish register sheet: `RM`, the provincial registry code and the sheet number (`RM M 903232`), the Polish KRS number (10 digits, leading zeros kept: `0000019193`), the Latvian registration number (`40003032949`; 11 digits, 9 for an early entry), or the Belgian enterprise number, dotted (`0403.170.701`). Null elsewhere.
              */
-            company_number?: string | null;
+            company_number: string | null;
             /** @description Contact and web presence (domain, logo, social profiles). */
             contact: components["schemas"]["ContactBlock"];
             /**
@@ -2443,70 +2522,72 @@ export interface components {
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
             /** @description The company's facts from the Czech public register: IČO, register part, file number and court, registration and deletion dates, objects of business, activity codes and the employee size class. `null` unless the company is a Czech (CZ) company. Source: Ministerstvo spravedlnosti ČR, veřejný rejstřík. */
-            cz_register?: components["schemas"]["CzRegisterBlock"] | null;
+            cz_register: components["schemas"]["CzRegisterBlock"] | null;
             /**
              * Data Coverage
              * @description The data areas the company's register does not publish, each with the reason. Set for Irish (IE) companies, whose register publishes no directors, shareholders, beneficial owners, accounts figures, document copies or register history as open data, and for Spanish (ES) companies, whose gazette BORME (from 2009 on) carries no accounts figures, shareholders or beneficial owners, and for Polish (PL) companies, for which no shareholders, beneficial owners, accounts figures, document copies or register history are returned; `null` for every other country.
              */
-            data_coverage?: components["schemas"]["DataCoverageNote"][] | null;
+            data_coverage: components["schemas"]["DataCoverageNote"][] | null;
             /**
              * Display Name
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
              */
             display_name: string;
             /** @description Current officers of a UK (GB) company who are disqualified today on the Companies House register of disqualified directors (orders, undertakings, sanctions): officer name and role, type, statutory section, start and end date and the companies the conduct related to. Matched by the Companies House person number. `null` for other countries; `count: 0` when no current officer is disqualified. Removed or ended disqualifications drop out with the next weekly snapshot. Source: Companies House; contains public sector information licensed under the Open Government Licence v3.0. */
-            disqualified_officers?: components["schemas"]["DisqualifiedOfficersBlock"] | null;
+            disqualified_officers: components["schemas"]["DisqualifiedOfficersBlock"] | null;
             /** @description The company's facts from the Danish Central Business Register (CVR): CVR number, legal form, status, start and end dates, main industry, secondary names, the reklamebeskyttet flag, number of production units and the corporate tax list's newest years. `null` unless the company is a Danish (DK) company. Source: Erhvervsstyrelsen, CVR (CC BY 4.0); tax lists: Skattestyrelsen. */
-            dk_register?: components["schemas"]["DkRegisterBlock"] | null;
+            dk_register: components["schemas"]["DkRegisterBlock"] | null;
             /**
              * Documents
              * @description Downloadable register documents available for this company (Aktueller Abdruck, Chronologischer Abdruck, Liste der Gesellschafter, Articles of Association — Gesellschaftsvertrag / Satzung / Statut depending on legal form, Anmeldung, Musterprotokoll). Use `GET /companies/{eu_id}/documents/download` to obtain a presigned URL for any entry.
              */
-            documents?: components["schemas"]["CompanyDocument"][];
+            documents: components["schemas"]["CompanyDocument"][];
+            /** @description The company's facts from the Estonian Commercial Register: registry code, legal form, status and its date, registration and deletion dates, VAT registration, capital, financial-year end and the newest annual-report year. Present only for an Estonian (EE) company. Source: Registrite ja Infosüsteemide Keskus (CC BY 4.0). */
+            ee_register?: components["schemas"]["EeRegisterBlock"] | null;
             /**
              * Elf Code
              * @description ISO 20275 Entity Legal Form (ELF) code, when mapped.
              * @example 6QQB
              */
-            elf_code?: string | null;
+            elf_code: string | null;
             /** @description The company's register facts from the Spanish official gazette BORME: status, incorporation and start of operations, sole-shareholder status, website and province moves. `null` unless the company is a Spanish (ES) company. Source: Agencia Estatal Boletín Oficial del Estado (www.boe.es), BORME. */
-            es_register?: components["schemas"]["EsRegisterBlock"] | null;
+            es_register: components["schemas"]["EsRegisterBlock"] | null;
             /**
              * Eu Id
              * @description firmendata company identifier.
              */
             eu_id: string;
             /** @description The company's own most recent declaration under the EU SME definition (Commission Recommendation 2003/361/EC). Null means no declaration known. */
-            eu_sme_declaration?: components["schemas"]["EuSmeDeclaration"] | null;
+            eu_sme_declaration: components["schemas"]["EuSmeDeclaration"] | null;
             /** @description Headline figures for the latest reported fiscal year. `null` when no financial filings are available. For the full multi-year history, call `GET /v1/companies/{eu_id}/financials`. */
-            financial_summary?: components["schemas"]["FinancialSummaryBlock"] | null;
+            financial_summary: components["schemas"]["FinancialSummaryBlock"] | null;
             /**
              * First Register Entry At
              * @description Date of the current register entry: registered here since. A date of 1 January usually means the register states only the year.
              */
-            first_register_entry_at?: string | null;
+            first_register_entry_at: string | null;
             /**
              * Founded At
              * @description Company founding date used in search; unknown original dates of continuing entities are null.
              */
-            founded_at?: string | null;
+            founded_at: string | null;
             /** @description Founder, family-involvement and succession assessment derived from the register's board history. `null` when the company could not be assessed at all. */
-            founder_profile?: components["schemas"]["FounderProfileBlock"] | null;
+            founder_profile: components["schemas"]["FounderProfileBlock"] | null;
             /**
              * Founding Document Date
              * @description Date of the founding document (Gründungsdokument), as filed in the register.
              */
-            founding_document_date?: string | null;
+            founding_document_date: string | null;
             /** @description How current the register snapshot in this response is. `last_checked_at` is the timestamp at which the company's register profile was last successfully fetched; `realtime_fetching_status` reports the outcome of the realtime attempt for this request. The chronological register history has its own freshness object served by `/v1/companies/{eu_id}/history`. */
             freshness: components["schemas"]["Freshness"];
             /** @description The company's filing facts on the Irish Companies Registration Office (CRO) register: status as stated, last annual return, next annual return date with an overdue flag, and the date the latest accounts were made up to, plus the link to the CRO's company search. `null` unless the company is an Irish (IE) company with register data on record. Source: Companies Registration Office (CRO); CC BY 4.0. */
-            ie_filing_status?: components["schemas"]["IeFilingStatusBlock"] | null;
+            ie_filing_status: components["schemas"]["IeFilingStatusBlock"] | null;
             /** @description Industry classification (NACE codes). */
             industry_categorization: components["schemas"]["IndustryBlock"];
             /** @description Insolvency, Auflösung and Liquidation snapshot. `null` when the company has no such event on record and is not dissolved. */
-            insolvency?: components["schemas"]["InsolvencyBlock"] | null;
+            insolvency: components["schemas"]["InsolvencyBlock"] | null;
             /**
              * Is Branch
              * @description `true` when this register entry is a branch office (Zweigniederlassung, succursale) of a company registered elsewhere, not a company of its own — a foreign company's German branch, or a Swiss branch office, which has its own UID.
@@ -2517,18 +2598,18 @@ export interface components {
              * Latest Register Entry Date
              * @description Date of the most recent register entry observed for this company (XJustiz `letzteEintragung`). `null` when no register entry has yet been observed for this company.
              */
-            latest_register_entry_date?: string | null;
+            latest_register_entry_date: string | null;
             /**
              * Legal Form
              * @description Legal-form short name (Rechtsform), e.g. `GmbH`, `AG`, `KG`. Swiss legal forms carry a `(CH)` suffix, e.g. `AG (CH)`.
              * @example GmbH
              */
-            legal_form?: string | null;
+            legal_form: string | null;
             /**
              * Legal Name
              * @description Full legal name as filed.
              */
-            legal_name?: string | null;
+            legal_name: string | null;
             /**
              * Legal Status
              * @description Company lifecycle status according to register entries and insolvency notices.
@@ -2544,14 +2625,14 @@ export interface components {
              */
             legal_status: "active" | "in_liquidation" | "insolvent" | "dissolved" | "inactive" | "deleted";
             /** @description LEI-based ownership graph — parent and direct children when the company has an LEI. `null` when the company has no LEI and no LEI-graph relations are available. */
-            lei_graph?: components["schemas"]["LeiGraphBlock"] | null;
+            lei_graph: components["schemas"]["LeiGraphBlock"] | null;
             /** @description The company's facts from the Latvian Register of Enterprises: registration number, SEPA identifier, legal form, status and its date, registration and removal dates, capital and former names. `null` unless the company is a Latvian (LV) company. Source: Latvijas Republikas Uzņēmumu reģistrs. */
-            lv_register?: components["schemas"]["LvRegisterBlock"] | null;
+            lv_register: components["schemas"]["LvRegisterBlock"] | null;
             /**
              * Management
              * @description Management members from the register entry (managing directors, supervisory board). Excludes non-management roles like Rechtsträger and Registergericht. Current members only: officers who have left are not listed.
              */
-            management?: components["schemas"]["Member"][];
+            management: components["schemas"]["Member"][];
             /** @description The company's facts from the Norwegian Central Coordinating Register for Legal Entities: organisation number, legal form, registration and foundation dates, register memberships, bankruptcy and liquidation flags with their dates, capital, headcount and the newest filed accounts year. Present only for a Norwegian (NO) company. Source: Brønnøysundregistrene (NLOD). */
             no_register?: components["schemas"]["NoRegisterBlock"] | null;
             /**
@@ -2562,80 +2643,80 @@ export interface components {
              */
             object: "company";
             /** @description Semi-annual UK payment practices and performance reports since 2017: average days to pay, shares paid within 30, 31–60 and over 60 days, share not paid within agreed terms, standard payment terms, e-invoicing and supply-chain finance indicators, attributed strictly to the filing entity. `null` unless the company is a UK (GB) company with published reports on record. Source: GOV.UK / Department for Business and Trade; contains public sector information licensed under the Open Government Licence v3.0. */
-            payment_practices?: components["schemas"]["PaymentPracticesBlock"] | null;
+            payment_practices: components["schemas"]["PaymentPracticesBlock"] | null;
             /** @description The company's facts from the Polish National Court Register (KRS): KRS number and register, REGON and NIP, the representation rule, PKD activity codes, the previous register, website and the filed documents it mentions. `null` unless the company is a Polish (PL) company. Source: Ministry of Justice, Krajowy Rejestr Sądowy (KRS). */
-            pl_register?: components["schemas"]["PlRegisterBlock"] | null;
+            pl_register: components["schemas"]["PlRegisterBlock"] | null;
             /** @description The register entry this company's entry continues, when the register records one (seat move, court transfer, change of legal form or continuing merger). `null` when none is recorded. */
-            previous_registration?: components["schemas"]["PreviousRegistration"] | null;
+            previous_registration: components["schemas"]["PreviousRegistration"] | null;
             /**
              * Procurement Notices
              * @description EU public procurement notices (TED) that name the company as buyer or winner, newest first, at most 50.
              */
-            procurement_notices?: components["schemas"]["ProcurementNotice"][];
+            procurement_notices: components["schemas"]["ProcurementNotice"][];
             /**
              * Register Canton
              * @description Swiss companies only: two-letter code of the canton whose commercial register keeps the entry (e.g. `VD`). `null` for every other country.
              * @example VD
              */
-            register_canton?: string | null;
+            register_canton: string | null;
             /**
              * Register Court
              * @description Registering court (Registergericht, Firmenbuchgericht) for German and Austrian companies; the jurisdiction (England and Wales, Scotland or Northern Ireland) for UK companies; for Swiss companies, the full name of the canton whose register office keeps the entry (e.g. `Vaud`).
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Register entry number (digits only). Combine with `register_type` for a full reference. `null` for UK companies (their company number is in `eu_id`).
              * @example 12345
              */
-            register_number?: number | null;
+            register_number: number | null;
             /**
              * Register Type
              * @description Register type code (e.g. `HRB`, `HRA`, `GnR`, `PR`, `VR`, `CH-HR`, `AT-FB`, `GB-CR`).
              */
-            register_type?: string | null;
+            register_type: string | null;
             /**
              * Registered Seat
              * @description Registered seat as filed (may include district).
              */
-            registered_seat?: string | null;
+            registered_seat: string | null;
             /** @description Currently registered share capital (Stammkapital / Grundkapital), from the structured register extract or, where that carries none, the latest capital entry in the chronological one. `null` when the register states none — partnerships have no share capital. */
-            share_capital?: components["schemas"]["Money"] | null;
+            share_capital: components["schemas"]["Money"] | null;
             /**
              * Uid
              * @description Swiss companies only: the Unternehmens-Identifikationsnummer in its official format. `null` for every other country.
              * @example CHE-105.909.036
              */
-            uid?: string | null;
+            uid: string | null;
             /** @description The company's filing status on the UK Companies House register: accounts category (incl. dormant), accounting reference date, accounts and confirmation-statement due dates with overdue flags, charges, partner counts and country of origin. `null` unless the company is a UK (GB) company with filing status on record. Source: Companies House; contains public sector information licensed under the Open Government Licence v3.0. */
-            uk_filing_status?: components["schemas"]["UkFilingStatusBlock"] | null;
+            uk_filing_status: components["schemas"]["UkFilingStatusBlock"] | null;
             /**
              * Ust Id Nr
              * @description VAT identification number (Umsatzsteuer-Identifikationsnummer).
              */
-            ust_id_nr?: string | null;
+            ust_id_nr: string | null;
             /** @description Latest check of `ust_id_nr` against the EU VAT Information Exchange System (VIES). Some member states confirm validity only, never the holder's name and address. */
-            vat_check?: components["schemas"]["VatCheck"] | null;
+            vat_check: components["schemas"]["VatCheck"] | null;
             /**
              * Vat Verification Source
              * @description How `ust_id_nr` was verified: `vies` = the EU VIES service confirmed the number under this company's name; `uid_register` = the Swiss UID register confirmed an active VAT entry; `revenue_htb` = the Irish Revenue Commissioners' Help to Buy contractor list names this company exactly; `tax_register` = the country's own VAT register lists this company as an active VAT payer under the number (a domestic registration, not confirmed in VIES, so possibly not valid for intra-EU trade; Poland: the Ministry of Finance's VAT taxpayer list). `null` when not verified.
              */
-            vat_verification_source?: ("vies" | "uid_register" | "revenue_htb" | "tax_register") | null;
+            vat_verification_source: ("vies" | "uid_register" | "revenue_htb" | "tax_register") | null;
             /**
              * Vat Verified
              * @description Whether `ust_id_nr` is confirmed to belong to this company: `true` when the tax authority's own record ties it to the company (see `vat_verification_source`), `false` when it is shown from other evidence only (e.g. the company's website), `null` when no VAT number is shown.
              */
-            vat_verified?: boolean | null;
+            vat_verified: boolean | null;
             /**
              * Vat Verified At
              * @description When the verification was made: the VIES, UID register or tax register check, or the date of the Revenue list. `null` when not verified.
              */
-            vat_verified_at?: string | null;
+            vat_verified_at: string | null;
             /**
              * Wirtschafts Id Nr
              * @description Wirtschafts-Identifikationsnummer (W-IdNr.) for the main establishment, derived from `ust_id_nr` by appending `-00001` (e.g. `DE123456789-00001`). `null` when no USt-IdNr is known.
              */
-            wirtschafts_id_nr?: string | null;
+            wirtschafts_id_nr: string | null;
         };
         /**
          * CompanyDocument
@@ -2674,7 +2755,7 @@ export interface components {
              * Published At
              * @description Publication date as filed in the register. The `register_extract_current` and `register_extract_chronological` document types are not stamped with a publication date by the registry — for those, this falls back to the date portion of `updated_at`.
              */
-            published_at?: string | null;
+            published_at: string | null;
             /**
              * Type
              * @description Kind of register document.
@@ -2707,7 +2788,7 @@ export interface components {
              * Document Id
              * @description Catalog identifier echoed for the requested document version.
              */
-            document_id?: string | null;
+            document_id: string | null;
             /**
              * Download Url
              * @description Presigned download URL. Honours the file's original content type.
@@ -2746,7 +2827,7 @@ export interface components {
              * Label
              * @description The document's label as the registry lists it. Its language depends on which register portal answered (German or English); use `type_label_de` / `type_label_en` for a stable name.
              */
-            label?: string | null;
+            label: string | null;
             /**
              * Object
              * @description Discriminator. Always `company_document_download`.
@@ -2758,7 +2839,7 @@ export interface components {
              * Published At
              * @description Publication date as filed in the register. The `register_extract_current` and `register_extract_chronological` document types are not stamped with a publication date by the registry — for those, this falls back to the date portion of `updated_at`.
              */
-            published_at?: string | null;
+            published_at: string | null;
             /**
              * Type
              * @description Kind of register document.
@@ -2789,7 +2870,7 @@ export interface components {
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
             /** @description Whether register document downloads apply to this company. */
             coverage: components["schemas"]["DocumentsCoverage"];
             /**
@@ -2818,22 +2899,22 @@ export interface components {
              * Document Date
              * @description Document date stated in the registry label, when known; null for register extracts.
              */
-            document_date?: string | null;
+            document_date: string | null;
             /**
              * Document Id
              * @description Catalog identifier accepted by `/documents/download`; null for register extracts, which are downloaded by `file_type`.
              */
-            document_id?: string | null;
+            document_id: string | null;
             /**
              * Fetched At
              * @description When firmendata last fetched the stored copy; null when no copy is held.
              */
-            fetched_at?: string | null;
+            fetched_at: string | null;
             /**
              * File Id
              * @description Identifier of the stored copy (`file_<id>`); null when no copy is held.
              */
-            file_id?: string | null;
+            file_id: string | null;
             /**
              * Is Latest
              * @description `true` for the first, newest listed version of its type. Always `true` for register extracts.
@@ -2849,7 +2930,7 @@ export interface components {
              * Label
              * @description The document's label as the registry lists it. Its language depends on which register portal answered (German or English); use `type_label_de` / `type_label_en` for a stable name and `document_date` for the date.
              */
-            label?: string | null;
+            label: string | null;
             /**
              * Object
              * @description Discriminator. Always `company_document_listing`.
@@ -2861,7 +2942,7 @@ export interface components {
              * Published At
              * @description Publication date recorded in the catalog, when known; null for register extracts.
              */
-            published_at?: string | null;
+            published_at: string | null;
             /**
              * Stored
              * @description `true` when firmendata holds a copy that can be downloaded immediately.
@@ -2889,12 +2970,12 @@ export interface components {
          * @description Full historic + aggregated financial profile for one company.
          *
          *     Returned by `GET /v1/companies/{eu_id}/financials`. Heavier than the
-         *     hero detail endpoint — expect multi-year P&L, balance-sheet line
+         *     company profile endpoint — expect multi-year P&L, balance-sheet line
          *     items, employee time series, and parent/subsidiary references.
          */
         CompanyFinancials: {
             /** @description Set when the company's register publishes no accounts figures (Irish (IE) and Spanish (ES) companies), with the reason; the response then holds no figures and the call is not charged. `null` for every other country. */
-            coverage?: components["schemas"]["DataCoverageNote"] | null;
+            coverage: components["schemas"]["DataCoverageNote"] | null;
             /** @description Per-year employee headcount (total / full-time / part-time) sourced from annual Jahresabschluss filings. */
             employee_history: components["schemas"]["EmployeeHistoryBlock"];
             /**
@@ -2904,13 +2985,13 @@ export interface components {
             eu_id: string;
             /**
              * Financial Publications
-             * @description Filed annual financial statements (Bilanz files) available for this company: Jahresabschluss, Konzernabschluss, or combined. Sorted by `published_at` descending. Attachments reference the filed PDF — downloads are not exposed in v1.
+             * @description Filed annual financial statements (Bilanz files) available for this company: Jahresabschluss, Konzernabschluss, or combined. Sorted by `published_at` descending. Download a filing's file with `GET /v1/companies/{eu_id}/financials/documents/{attachment.file_id}/download` when `attachment.downloadable` is true (German and Austrian filings).
              */
-            financial_publications?: components["schemas"]["FinancialPublication"][];
+            financial_publications: components["schemas"]["FinancialPublication"][];
             /** @description How current the financial filings in this response are. `last_checked_at` is the timestamp at which the company's filings were last successfully refreshed; `realtime_fetching_status` reports the outcome of the realtime attempt for this request. */
             freshness: components["schemas"]["Freshness"];
             /** @description Set when this company stopped publishing its own accounts (or never did) while a parent's consolidated accounts still include it: the history here ends at `own_accounts_latest_year`, and the newer figures are the group's, under the parent. Follow `financials_url`. `null` when the company's own accounts are current or no such parent is known. */
-            group_accounts?: components["schemas"]["GroupAccountsReference"] | null;
+            group_accounts: components["schemas"]["GroupAccountsReference"] | null;
             /** @description Multi-year history: annual top-line metrics with the top-level positions, plus the structured profit-and-loss, assets, and liabilities-and-equity rows from the filings (left empty with `details=false`). */
             history: components["schemas"]["FinancialHistoryBlock"];
             /**
@@ -2921,9 +3002,9 @@ export interface components {
              */
             object: "company_financials";
             /** @description Parent and subsidiary companies. Populated from consolidated financial filings; absent when the company is not part of a reported group. */
-            relationships?: components["schemas"]["RelationshipsBlock"] | null;
+            relationships: components["schemas"]["RelationshipsBlock"] | null;
             /** @description Headline figures for the latest reported fiscal year. `null` when no financial filings are on record. */
-            summary?: components["schemas"]["FinancialSummaryBlock"] | null;
+            summary: components["schemas"]["FinancialSummaryBlock"] | null;
         };
         /**
          * CompanyHistory
@@ -2939,68 +3020,68 @@ export interface components {
              * Articles Of Association
              * @description Creation and amendments of the constitutional document — Satzung, Gesellschaftsvertrag or Statut depending on legal form.
              */
-            articles_of_association?: components["schemas"]["ArticlesEntry"][];
+            articles_of_association: components["schemas"]["ArticlesEntry"][];
             /**
              * Board Changes
              * @description Every appointment, departure and correction of an officer (Geschäftsführer, Vorstand, Liquidator, persönlich haftender Gesellschafter) or limited partner.
              */
-            board_changes?: components["schemas"]["BoardChange"][];
+            board_changes: components["schemas"]["BoardChange"][];
             /**
              * Branches
              * @description Branch offices, as listed by each entry that names them.
              */
-            branches?: components["schemas"]["BranchEntry"][];
+            branches: components["schemas"]["BranchEntry"][];
             /**
              * Business Addresses
              * @description Business addresses over time.
              */
-            business_addresses?: components["schemas"]["AddressEntry"][];
+            business_addresses: components["schemas"]["AddressEntry"][];
             /**
              * Business Purposes
              * @description Business purposes over time.
              */
-            business_purposes?: components["schemas"]["PurposeEntry"][];
+            business_purposes: components["schemas"]["PurposeEntry"][];
             coverage: components["schemas"]["HistoryCoverage"];
             /**
              * Current Board
              * @description Officers in office now, from replaying every appointment, departure and correction in `board_changes`.
              */
-            current_board?: components["schemas"]["BoardMember"][];
+            current_board: components["schemas"]["BoardMember"][];
             /**
              * Eu Id
              * @description firmendata company identifier.
              */
             eu_id: string;
             /** @description The earliest entry of the extract, and whether it is the founding. */
-            first_entry?: components["schemas"]["FirstRegisterEntry"] | null;
+            first_entry: components["schemas"]["FirstRegisterEntry"] | null;
             /** @description How current the chronological register history is. `last_checked_at` is when the company's chronological extract was last fetched; `realtime_fetching_status` reports the outcome of the realtime attempt for this request. */
             freshness: components["schemas"]["Freshness"];
             /**
              * Legal Forms
              * @description Legal-form changes over time.
              */
-            legal_forms?: components["schemas"]["LegalFormEntry"][];
+            legal_forms: components["schemas"]["LegalFormEntry"][];
             /**
              * Legal Status
              * @description Current legal status derived from register entries and insolvency notices (`active`, `dissolved`, `in_liquidation`, `insolvent`, `inactive`). An `inactive` company is registered as closed or dormant and can be reopened. `null` when the status is unavailable.
              * @example active
              */
-            legal_status?: string | null;
+            legal_status: string | null;
             /**
              * Legal Status Events
              * @description Insolvency, Auflösung and Liquidation events, newest first, merged and deduplicated across the source registries. UK companies carry Companies House's status; Swiss companies still receive their legal-status timeline from the Swiss Official Gazette of Commerce (SHAB) bankruptcy and Nachlass notices when register history is not available. Empty for a company that has never been in insolvency or liquidation.
              */
-            legal_status_events?: components["schemas"]["LegalStatusEvent"][];
+            legal_status_events: components["schemas"]["LegalStatusEvent"][];
             /**
              * Limited Partners
              * @description Current limited partners (Kommanditisten). Only KG-shaped legal forms have them.
              */
-            limited_partners?: components["schemas"]["LimitedPartner"][];
+            limited_partners: components["schemas"]["LimitedPartner"][];
             /**
              * Names
              * @description Company names over time.
              */
-            names?: components["schemas"]["NameEntry"][];
+            names: components["schemas"]["NameEntry"][];
             /**
              * Object
              * @description Discriminator. Always `company_history`.
@@ -3012,12 +3093,12 @@ export interface components {
              * Seats
              * @description Registered seats over time.
              */
-            seats?: components["schemas"]["SeatEntry"][];
+            seats: components["schemas"]["SeatEntry"][];
             /**
              * Share Capital
              * @description Share capital over time.
              */
-            share_capital?: components["schemas"]["CapitalEntry"][];
+            share_capital: components["schemas"]["CapitalEntry"][];
         };
         /**
          * CompanyListDetailResponse
@@ -3028,12 +3109,12 @@ export interface components {
              * Data
              * @description One page of the list's companies. Same row shape as `/companies/search`, so both surfaces deserialize into one type.
              */
-            data?: components["schemas"]["SearchHit"][];
+            data: components["schemas"]["SearchHit"][];
             /**
              * Filters Echo
              * @description The effective filter values applied to this query, echoed back for client convenience.
              */
-            filters_echo?: {
+            filters_echo: {
                 [key: string]: unknown;
             };
             /**
@@ -3054,7 +3135,7 @@ export interface components {
              */
             object: "list";
             /** @description Pagination metadata for this page. */
-            pagination?: components["schemas"]["PaginationInfo"];
+            pagination: components["schemas"]["PaginationInfo"];
         };
         /**
          * CompanyListSummary
@@ -3118,12 +3199,12 @@ export interface components {
              * Data
              * @description The caller's lists, newest first.
              */
-            data?: components["schemas"]["CompanyListSummary"][];
+            data: components["schemas"]["CompanyListSummary"][];
             /**
              * Filters Echo
              * @description The effective filter values applied to this query, echoed back for client convenience.
              */
-            filters_echo?: {
+            filters_echo: {
                 [key: string]: unknown;
             };
             /**
@@ -3134,7 +3215,7 @@ export interface components {
              */
             object: "list";
             /** @description Pagination metadata for this page. */
-            pagination?: components["schemas"]["PaginationInfo"];
+            pagination: components["schemas"]["PaginationInfo"];
         };
         /**
          * CompanyNameMatch
@@ -3171,12 +3252,12 @@ export interface components {
              * Direct Marketing Notice
              * @description Set when the register forbids using the company's contact data for direct marketing (Danish companies marked reklamebeskyttet, CVR-loven § 19); show it with the contact data.
              */
-            direct_marketing_notice?: string | null;
+            direct_marketing_notice: string | null;
             /**
              * Impressum Url
              * @description URL of the company's Impressum page.
              */
-            impressum_url?: string | null;
+            impressum_url: string | null;
             /**
              * Object
              * @description Discriminator. Always `company_contact`.
@@ -3188,33 +3269,34 @@ export interface components {
              * Phones
              * @description Company phone and fax numbers.
              */
-            phones?: components["schemas"]["Phone"][];
+            phones: components["schemas"]["Phone"][];
             /**
              * Primary Email
              * @description Primary business contact email address.
              */
-            primary_email?: string | null;
+            primary_email: string | null;
             /**
              * Social Profiles
              * @description Discovered social-media profiles.
              */
-            social_profiles?: components["schemas"]["SocialProfile"][];
+            social_profiles: components["schemas"]["SocialProfile"][];
             /**
              * Website
              * @description Primary web domain.
              */
-            website?: string | null;
+            website: string | null;
             /**
              * Websites
              * @description All known websites of the company, primary first.
              */
-            websites?: components["schemas"]["WebsiteEntry"][];
+            websites: components["schemas"]["WebsiteEntry"][];
         };
         /**
          * Country
+         * @description Country of a company register, as an ISO 3166-1 alpha-2 code: `DE` Germany, `CH` Switzerland, `AT` Austria, `GB` United Kingdom, `IE` Ireland, `ES` Spain, `PL` Poland, `CZ` Czechia, `BE` Belgium, `LV` Latvia, `DK` Denmark, `NO` Norway, `EE` Estonia. `GB` is the United Kingdom; Switzerland is `CH`. Input is case-insensitive and English or native country names are accepted.
          * @enum {string}
          */
-        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
+        Country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
         /**
          * CreditBalance
          * @description Credits left on the account that owns the bearer token.
@@ -3243,7 +3325,7 @@ export interface components {
              * @description When the free monthly credits are next reset (00:00 Europe/Berlin on the 1st of the month). `null` when the account receives no free monthly credits.
              * @example 2026-12-01T00:00:00+01:00
              */
-            next_free_reset?: string | null;
+            next_free_reset: string | null;
             /**
              * Object
              * @description Discriminator. Always `credit_balance`.
@@ -3274,13 +3356,13 @@ export interface components {
              * @description The statistical size-class code.
              * @example 210
              */
-            category?: string | null;
+            category: string | null;
             /**
              * Max
              * @description Upper bound of the size class; `null` for the open top class.
              * @example 19
              */
-            max?: number | null;
+            max: number | null;
             /**
              * Min
              * @description Lower bound of the size class (employees).
@@ -3335,41 +3417,41 @@ export interface components {
              * @description The registering court.
              * @example Městský soud v Praze
              */
-            court?: string | null;
+            court: string | null;
             /**
              * Data As Of
              * @description Date of the register data these facts were read from.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Deleted On
              * @description Date the entity was deleted from the register.
              */
-            deleted_on?: string | null;
+            deleted_on: string | null;
             /** @description The employee size class; `null` when unknown. */
-            employees?: components["schemas"]["CzEmployees"] | null;
+            employees: components["schemas"]["CzEmployees"] | null;
             /**
              * File Mark
              * @description The file number (spisová značka) without the court.
              * @example C 123456
              */
-            file_mark?: string | null;
+            file_mark: string | null;
             /**
              * Founded On
              * @description Date the entity came into being, only when it predates the register entry.
              */
-            founded_on?: string | null;
+            founded_on: string | null;
             /**
              * Ico
              * @description The eight-digit identification number IČO.
              * @example 27082440
              */
-            ico?: string | null;
+            ico: string | null;
             /**
              * Nace Codes
              * @description The main activity codes.
              */
-            nace_codes?: components["schemas"]["CzNaceCode"][];
+            nace_codes: components["schemas"]["CzNaceCode"][];
             /**
              * Object
              * @description Discriminator. Always `cz_register`.
@@ -3381,24 +3463,24 @@ export interface components {
              * Purposes
              * @description The current objects of business, activity or purpose as the register states them (Czech).
              */
-            purposes?: string[];
+            purposes: string[];
             /**
              * Register
              * @description The part of the public register the entity is entered in: `obchodni` (commercial register), `spolkovy` (associations), `nadacni` (foundations), `ustavu` (institutes), `svj` (housing-owner associations), `ops` (public-benefit companies) or `sverenske_fondy` (trust funds).
              * @example obchodni
              */
-            register?: ("obchodni" | "spolkovy" | "nadacni" | "ustavu" | "svj" | "ops" | "sverenske_fondy") | null;
+            register: ("obchodni" | "spolkovy" | "nadacni" | "ustavu" | "svj" | "ops" | "sverenske_fondy") | null;
             /**
              * Register Name
              * @description The Czech name of that register part.
              * @example Obchodní rejstřík
              */
-            register_name?: string | null;
+            register_name: string | null;
             /**
              * Registered On
              * @description Date of the entity's first register entry.
              */
-            registered_on?: string | null;
+            registered_on: string | null;
         };
         /**
          * DataCoverageNote
@@ -3440,12 +3522,12 @@ export interface components {
              * Disqualifications
              * @description Running disqualifications, most recent start first.
              */
-            disqualifications?: components["schemas"]["OfficerDisqualification"][];
+            disqualifications: components["schemas"]["OfficerDisqualification"][];
             /**
              * Disqualified Until
              * @description Latest end date among the officer's running disqualifications; `null` when one of them has no end date (`open_ended`).
              */
-            disqualified_until?: string | null;
+            disqualified_until: string | null;
             /**
              * Name
              * @description Officer name as on the company's officer record (see `management`).
@@ -3468,12 +3550,12 @@ export interface components {
              * Role
              * @description Officer role label as filed.
              */
-            role?: string | null;
+            role: string | null;
             /**
              * Role Code
              * @description Stable machine-readable role code (as in `management`).
              */
-            role_code?: string | null;
+            role_code: string | null;
         };
         /**
          * DisqualifiedOfficersBlock
@@ -3502,7 +3584,7 @@ export interface components {
              * Data As Of
              * @description Date of the Companies House disqualified-directors snapshot used.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Object
              * @description Discriminator. Always `disqualified_officers`.
@@ -3511,7 +3593,7 @@ export interface components {
              */
             object: "disqualified_officers";
             /** Officers */
-            officers?: components["schemas"]["DisqualifiedOfficer"][];
+            officers: components["schemas"]["DisqualifiedOfficer"][];
         };
         /**
          * DkIndustry
@@ -3541,7 +3623,7 @@ export interface components {
              * Text
              * @description The register's Danish title of the code.
              */
-            text?: string | null;
+            text: string | null;
         };
         /**
          * DkLegalForm
@@ -3553,7 +3635,7 @@ export interface components {
              * @description The conventional abbreviation.
              * @example ApS
              */
-            abbreviation?: string | null;
+            abbreviation: string | null;
             /**
              * Code
              * @description Our legal-form code (`980000` plus the register's form code).
@@ -3598,16 +3680,16 @@ export interface components {
              * Data As Of
              * @description Date of the register data these facts were read from.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Ended On
              * @description Date the company ended; `null` unless it has ended.
              */
-            ended_on?: string | null;
+            ended_on: string | null;
             /** @description The legal form; `null` when the register states none. */
-            legal_form?: components["schemas"]["DkLegalForm"] | null;
+            legal_form: components["schemas"]["DkLegalForm"] | null;
             /** @description The main industry; `null` when none is recorded. */
-            main_industry?: components["schemas"]["DkIndustry"] | null;
+            main_industry: components["schemas"]["DkIndustry"] | null;
             /**
              * Object
              * @description Discriminator. Always `dk_register`.
@@ -3620,7 +3702,7 @@ export interface components {
              * @description Number of the company's production units (P-units).
              * @example 3
              */
-            production_units?: number | null;
+            production_units: number | null;
             /**
              * Reklamebeskyttet
              * @description The company is protected against advertising (reklamebeskyttet, CVR-loven § 19): its contact data may not be used for direct marketing.
@@ -3631,17 +3713,17 @@ export interface components {
              * Reklamebeskyttet Notice
              * @description The notice to show with the company's contact data when `reklamebeskyttet` is true.
              */
-            reklamebeskyttet_notice?: string | null;
+            reklamebeskyttet_notice: string | null;
             /**
              * Secondary Names
              * @description Current secondary names (binavne): trade names the company also uses.
              */
-            secondary_names?: string[];
+            secondary_names: string[];
             /**
              * Started On
              * @description The register's start date.
              */
-            started_on?: string | null;
+            started_on: string | null;
             /**
              * Status
              * @description The company's status: `active`, `in_liquidation` (a solvent liquidation), `insolvent` (bankruptcy or reconstruction proceedings), `dissolution_proceedings` (compulsory dissolution under way), `dissolved`, `merged` (dissolved by a merger or division), `closed` (ceased) or `deleted`.
@@ -3653,7 +3735,7 @@ export interface components {
              * Tax Years
              * @description The newest income years of the corporate tax list, newest first.
              */
-            tax_years?: components["schemas"]["DkTaxYear"][];
+            tax_years: components["schemas"]["DkTaxYear"][];
         };
         /**
          * DkTaxYear
@@ -3664,16 +3746,16 @@ export interface components {
              * Admin Cvr
              * @description The CVR number of the joint taxation's administration company.
              */
-            admin_cvr?: string | null;
+            admin_cvr: string | null;
             /**
              * Company Type
              * @description The company type as published: a company paying its own tax, a subsidiary in a joint taxation or the joint taxation's administration company.
              */
-            company_type?: string | null;
+            company_type: string | null;
             /** @description Corporate tax (DKK). */
-            corporate_tax?: components["schemas"]["Money"] | null;
+            corporate_tax: components["schemas"]["Money"] | null;
             /** @description Deficit used against the taxable income (DKK). */
-            deficit?: components["schemas"]["Money"] | null;
+            deficit: components["schemas"]["Money"] | null;
             /**
              * Income Year
              * @description The income year.
@@ -3688,7 +3770,7 @@ export interface components {
              */
             object: "dk_tax_year";
             /** @description Taxable income (DKK). */
-            taxable_income?: components["schemas"]["Money"] | null;
+            taxable_income: components["schemas"]["Money"] | null;
         };
         /** DocumentsCoverage */
         DocumentsCoverage: {
@@ -3696,7 +3778,7 @@ export interface components {
              * External Url
              * @description The register's own public page listing the company's filed documents, when document downloads do not apply here and the register offers one; `null` otherwise.
              */
-            external_url?: string | null;
+            external_url: string | null;
             /**
              * Object
              * @description Discriminator. Always `documents_coverage`.
@@ -3708,13 +3790,100 @@ export interface components {
              * Reason
              * @description Explanation when document downloads do not apply to this company.
              */
-            reason?: string | null;
+            reason: string | null;
             /**
              * Status
              * @description `available` for companies in the German registers; `not_applicable` for the Swiss commercial register, which publishes no document downloads, for the Austrian Firmenbuch, for UK companies (see `external_url` for their Companies House filing history), for Irish companies (the CRO sells copies of filed documents), and for Spanish companies (register documents are not public free of charge). An available catalog may be empty.
              * @enum {string}
              */
             status: "available" | "not_applicable";
+        };
+        /**
+         * EeRegisterBlock
+         * @description The company's facts from the Estonian Commercial Register (Äriregister).
+         *
+         *     Present for Estonian (EE) companies. Natural persons are not included.
+         *     Source: Registrite ja Infosüsteemide Keskus, open data (CC BY 4.0). Not an official extract.
+         */
+        EeRegisterBlock: {
+            /** @description The registered share capital, in the currency filed. */
+            capital: components["schemas"]["Money"] | null;
+            /**
+             * Data As Of
+             * @description Date of the register data these facts were read from.
+             */
+            data_as_of: string | null;
+            /**
+             * Deleted On
+             * @description Date the company was deleted; `null` while registered.
+             */
+            deleted_on: string | null;
+            /**
+             * Fiscal Year End
+             * @description The financial year's last day as `MM-DD`.
+             * @example 12-31
+             */
+            fiscal_year_end: string | null;
+            /**
+             * Latest Report Year
+             * @description The newest financial year of an annual report on record.
+             * @example 2025
+             */
+            latest_report_year: number | null;
+            /**
+             * Legal Form
+             * @description The legal form as the register names it (Estonian).
+             * @example Aktsiaselts
+             */
+            legal_form: string | null;
+            /**
+             * Legal Form Code
+             * @description The register's code of the legal form.
+             * @example AS
+             */
+            legal_form_code: string;
+            /**
+             * Legal Form En
+             * @description The legal form in English.
+             * @example Public limited company
+             */
+            legal_form_en: string | null;
+            /**
+             * Object
+             * @description Discriminator. Always `ee_register`.
+             * @default ee_register
+             * @constant
+             */
+            object: "ee_register";
+            /**
+             * Registered On
+             * @description Date of the first register entry.
+             */
+            registered_on: string | null;
+            /**
+             * Registry Code
+             * @description The registry code (eight digits).
+             * @example 10137319
+             */
+            registry_code: string;
+            /**
+             * Status
+             * @description The register status: `active`, `in_liquidation`, `insolvent` (bankruptcy) or `deleted`.
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "in_liquidation" | "insolvent" | "deleted";
+            /**
+             * Status Since
+             * @description Date the status took effect; `null` for an active company.
+             */
+            status_since: string | null;
+            /**
+             * Vat Registered
+             * @description The register lists a VAT number for the company.
+             * @default false
+             */
+            vat_registered: boolean;
         };
         /**
          * EmployeeHistoryBlock
@@ -3732,7 +3901,7 @@ export interface components {
              * Series
              * @description Headcount per year, sorted ascending by year.
              */
-            series?: components["schemas"]["EmployeeYear"][];
+            series: components["schemas"]["EmployeeYear"][];
         };
         /**
          * EmployeeYear
@@ -3743,7 +3912,7 @@ export interface components {
              * Full Time
              * @description Full-time employee count, when reported.
              */
-            full_time?: number | null;
+            full_time: number | null;
             /**
              * Object
              * @description Discriminator. Always `employee_year`.
@@ -3755,12 +3924,12 @@ export interface components {
              * Part Time
              * @description Part-time employee count, when reported.
              */
-            part_time?: number | null;
+            part_time: number | null;
             /**
              * Total
              * @description Total employee count for the year.
              */
-            total?: number | null;
+            total: number | null;
             /**
              * Year
              * @description Reporting year.
@@ -3788,22 +3957,22 @@ export interface components {
              * Constituted On
              * @description Date of the incorporation (Constitución) act, when BORME published it (2009 on).
              */
-            constituted_on?: string | null;
+            constituted_on: string | null;
             /**
              * Data As Of
              * @description Date of the company's latest BORME act, the date of the last update of its data.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Moved From Eu Id
              * @description The company's earlier register sheet in another province, when known.
              */
-            moved_from_eu_id?: string | null;
+            moved_from_eu_id: string | null;
             /**
              * Moved To Eu Id
              * @description The company's later register sheet in another province, when known.
              */
-            moved_to_eu_id?: string | null;
+            moved_to_eu_id: string | null;
             /**
              * Object
              * @description Discriminator. Always `es_register`.
@@ -3815,34 +3984,34 @@ export interface components {
              * Operations Started On
              * @description Start of operations (Comienzo de operaciones) as the incorporation act states it.
              */
-            operations_started_on?: string | null;
+            operations_started_on: string | null;
             /**
              * Register Status
              * @description `status_kind` as a label.
              * @example Active
              */
-            register_status?: string | null;
+            register_status: string | null;
             /**
              * Register Status Date
              * @description Date of the act that set the current status, or the first publication for the new sheet after a move.
              */
-            register_status_date?: string | null;
+            register_status_date: string | null;
             /**
              * Status Kind
              * @description The company's register status from its BORME acts: `active`; `in_liquidation` (dissolved, being wound up); `dissolved`; `extinct` (struck off); `absorbed` (taken over in a merger); `moved` (seat moved to another province); `closed_dormant` and `closed_nif_revoked` (register sheet provisionally closed after removal from the tax index or revocation of the tax number; not struck off); `closed_insolvency` (sheet closed after insolvency); `insolvent` (insolvency proceedings).
              * @example active
              */
-            status_kind?: ("active" | "in_liquidation" | "dissolved" | "extinct" | "absorbed" | "moved" | "closed_dormant" | "closed_nif_revoked" | "closed_insolvency" | "insolvent") | null;
+            status_kind: ("active" | "in_liquidation" | "dissolved" | "extinct" | "absorbed" | "moved" | "closed_dormant" | "closed_nif_revoked" | "closed_insolvency" | "insolvent") | null;
             /**
              * Unipersonal
              * @description `true` when BORME declared the company a sole-shareholder company (sociedad unipersonal), `false` when it declared the loss of that status, `null` when no act says.
              */
-            unipersonal?: boolean | null;
+            unipersonal: boolean | null;
             /**
              * Website
              * @description The company website as a BORME act states it.
              */
-            website?: string | null;
+            website: string | null;
         };
         /** EuSmeDeclaration */
         EuSmeDeclaration: {
@@ -3865,38 +4034,72 @@ export interface components {
              */
             object: "eu_sme_declaration";
         };
-        /** FeedCompany */
+        /**
+         * FeedCompany
+         * @description The company an event is about: enough to identify it and look it up.
+         */
         FeedCompany: {
-            /** City */
-            city?: string | null;
+            /**
+             * City
+             * @description Registered seat (town).
+             */
+            city: string | null;
             /**
              * Company Number
              * @description UK Companies House company number (8 characters, leading zeros kept). Null outside the UK.
              */
-            company_number?: string | null;
+            company_number: string | null;
             /**
              * Country
+             * @description Country of the company's register.
              * @enum {string}
              */
-            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
-            /** Eu Id */
-            eu_id?: string | null;
-            /** Legal Form */
-            legal_form?: string | null;
-            /** Nace Code */
-            nace_code?: string | null;
-            /** Name */
-            name?: string | null;
-            /** Rechtsform Code */
-            rechtsform_code?: number | null;
-            /** Register Court */
-            register_court?: string | null;
-            /** Register Id */
-            register_id?: string | null;
-            /** Register Type */
-            register_type?: string | null;
-            /** State */
-            state?: string | null;
+            country: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
+            /**
+             * Eu Id
+             * @description The company id; pass it to `GET /v1/companies/{eu_id}` for the full profile.
+             */
+            eu_id: string | null;
+            /**
+             * Legal Form
+             * @description Legal form (e.g. `GmbH`, `UG`).
+             */
+            legal_form: string | null;
+            /**
+             * Nace Code
+             * @description Industry code (NACE) of the company, where known.
+             */
+            nace_code: string | null;
+            /**
+             * Name
+             * @description Company name as registered.
+             */
+            name: string | null;
+            /**
+             * Rechtsform Code
+             * @description Numeric legal-form code behind `legal_form`.
+             */
+            rechtsform_code: number | null;
+            /**
+             * Register Court
+             * @description Register court (German Registergericht, Austrian Firmenbuch court); null where the country's register has no courts.
+             */
+            register_court: string | null;
+            /**
+             * Register Id
+             * @description The company's number in that register.
+             */
+            register_id: string | null;
+            /**
+             * Register Type
+             * @description Register the company is entered in; see `RegisterType`.
+             */
+            register_type: string | null;
+            /**
+             * State
+             * @description Region of the company: the federal state (Bundesland) or region name; for Swiss companies the canton code.
+             */
+            state: string | null;
         };
         /**
          * FeedEvent
@@ -3907,11 +4110,16 @@ export interface components {
             /**
              * Discovered At
              * Format: date-time
+             * @description When we discovered the event; feeds are ordered by it.
              */
             discovered_at: string;
-            /** Id */
+            /**
+             * Id
+             * @description Stable event id; the same event always has the same id. Deduplicate on it.
+             */
             id: string;
-            insolvency?: components["schemas"]["FeedInsolvency"] | null;
+            /** @description The notice; null on `company.founded` events. */
+            insolvency: components["schemas"]["FeedInsolvency"] | null;
             links: components["schemas"]["FeedLinks"];
             /**
              * Object
@@ -3919,10 +4127,14 @@ export interface components {
              * @constant
              */
             object: "feed_event";
-            /** Occurred On */
-            occurred_on?: string | null;
+            /**
+             * Occurred On
+             * @description When it happened: the founding date of a new company, the publication date of a notice.
+             */
+            occurred_on: string | null;
             /**
              * Type
+             * @description `company.founded`: a newly registered company (new-companies feed). `company.insolvency_notice`: an insolvency notice (insolvency feed).
              * @enum {string}
              */
             type: "company.founded" | "company.insolvency_notice";
@@ -3931,34 +4143,37 @@ export interface components {
         FeedInsolvency: {
             /**
              * Category
-             * @description Notice category, one of the `category` filter values: the German, Swiss or Austrian procedure name, or for GB the English name of the UK proceeding that opened (for example Creditors' voluntary liquidation, Winding-up order, Administration).
+             * @description Notice category, one of the `category` filter values (see `InsolvencyCategory` for the English meaning): the procedure name in the notice's language, or for GB the English name of the UK proceeding that opened (for example Creditors' voluntary liquidation, Winding-up order, Administration).
              */
-            category?: string | null;
+            category: string | null;
             /**
              * Court
              * @description Insolvency court of the notice; for GB the company's jurisdiction (England and Wales, Scotland or Northern Ireland).
              */
-            court?: string | null;
+            court: string | null;
             /**
              * Publication Ref
              * @description Reference of the published notice, where the notice has one; empty for GB.
              */
-            publication_ref?: string | null;
+            publication_ref: string | null;
             /**
              * Publish Date
              * @description Publication date of the notice; for GB the date the proceeding started.
              */
-            publish_date?: string | null;
+            publish_date: string | null;
         };
         /** FeedLinks */
         FeedLinks: {
-            /** Company */
-            company?: string | null;
+            /**
+             * Company
+             * @description Path of the company's profile, `/v1/companies/{eu_id}`.
+             */
+            company: string | null;
         };
         /** FeedResponse */
         FeedResponse: {
             /** Data */
-            data?: components["schemas"]["FeedEvent"][];
+            data: components["schemas"]["FeedEvent"][];
             /**
              * Has More
              * @description Continue immediately when true; otherwise poll again later.
@@ -3969,6 +4184,8 @@ export interface components {
              * @description Always present. Persist and pass back even after an empty page.
              */
             next_cursor: string;
+            /** @description The pagination object of the other list endpoints, so one paging loop serves all: `has_more` as above, and `next_cursor` set only while `has_more` is true. To poll again later, keep the top-level `next_cursor`, which is always present. */
+            pagination: components["schemas"]["PaginationInfo"];
         };
         /**
          * FinancialDocumentDownload
@@ -3979,7 +4196,7 @@ export interface components {
              * Attribution
              * @description The register's licence credit to keep with the file, where its licence asks for one.
              */
-            attribution?: string | null;
+            attribution: string | null;
             /**
              * Content Type
              * @description Media type of the file: `text/html` or `application/xhtml+xml` for German publications (Unternehmensregister, ESEF), `application/xml` or `application/pdf` for the Austrian Firmenbuch.
@@ -4015,12 +4232,12 @@ export interface components {
              * File Size Bytes
              * @description File size in bytes, when known.
              */
-            file_size_bytes?: number | null;
+            file_size_bytes: number | null;
             /**
              * Fiscal Year
              * @description Fiscal year the statement covers.
              */
-            fiscal_year?: number | null;
+            fiscal_year: number | null;
             /**
              * Object
              * @description Discriminator. Always `financial_document_download`.
@@ -4032,7 +4249,7 @@ export interface components {
              * Published At
              * @description Date the filing was made public, when known.
              */
-            published_at?: string | null;
+            published_at: string | null;
             /**
              * Title
              * @description Filing title as published in the register, in its original language.
@@ -4059,19 +4276,19 @@ export interface components {
              * Assets
              * @description Every filed assets-side (Aktiva) row at every depth, with its HGB hierarchy. Empty with `details=false`; the top-level positions are always in `metrics[].balance_sheet`.
              */
-            assets?: components["schemas"]["FinancialRow"][];
+            assets: components["schemas"]["FinancialRow"][];
             /** @description Single-entity (`entity`, Jahresabschluss) and group (`group`, Konzernabschluss) statements side by side, each with its own metrics and, unless `details=false`, every line item. `scope` selects which are included (default both). `metrics` and the line-item arrays above are the headline: one statement for every year, the group statement when the company publishes one. `null` when no split is on record. */
-            by_scope?: components["schemas"]["FinancialScopesBlock"] | null;
+            by_scope: components["schemas"]["FinancialScopesBlock"] | null;
             /**
              * Liabilities And Equity
              * @description Every filed liabilities-and-equity (Passiva) row at every depth, with its HGB hierarchy. Empty with `details=false`; the top-level positions are always in `metrics[].balance_sheet`.
              */
-            liabilities_and_equity?: components["schemas"]["FinancialRow"][];
+            liabilities_and_equity: components["schemas"]["FinancialRow"][];
             /**
              * Metrics
              * @description Annual top-line metrics, one entry per fiscal year.
              */
-            metrics?: components["schemas"]["FinancialMetric"][];
+            metrics: components["schemas"]["FinancialMetric"][];
             /**
              * Object
              * @description Discriminator. Always `financial_history`.
@@ -4083,7 +4300,7 @@ export interface components {
              * Profit And Loss
              * @description Every filed profit-and-loss row at every depth, with its HGB hierarchy. Empty with `details=false`; the top-level positions are always in `metrics[].income_statement`.
              */
-            profit_and_loss?: components["schemas"]["FinancialRow"][];
+            profit_and_loss: components["schemas"]["FinancialRow"][];
         };
         /**
          * FinancialMetric
@@ -4091,21 +4308,23 @@ export interface components {
          */
         FinancialMetric: {
             /** @description Top-level balance-sheet positions (Anlagevermögen, Sachanlagen, Umlaufvermögen, Eigenkapital, Rückstellungen, Verbindlichkeiten, …). UK years: tagged totals only (assets, equity, cash, creditors as `liabilities`). `null` when no balance sheet is available for this year. */
-            balance_sheet?: components["schemas"]["BalanceSheetPositions"] | null;
+            balance_sheet: components["schemas"]["BalanceSheetPositions"] | null;
             /** @description Balance-sheet total (Bilanzsumme), i.e. Summe Aktiva. */
-            balance_sheet_total?: components["schemas"]["Money"] | null;
+            balance_sheet_total: components["schemas"]["Money"] | null;
             /**
              * Ceiling Basis
              * @description Which second criterion forces `revenue_ceiling` — `ceiling_balance_sheet` or `ceiling_employees`. Null whenever `revenue_ceiling` is null.
              * @example ceiling_balance_sheet
              */
-            ceiling_basis?: string | null;
+            ceiling_basis: string | null;
+            /** @description Insurers only: claims incurred, gross of reinsurance (Aufwendungen für Versicherungsfälle brutto; IFRS 17: insurance service expenses), a positive cost. `null` for every other company. */
+            claims: components["schemas"]["Money"] | null;
             /** @description Rohergebnis (§ 276 HGB) — the collapsed top line a small or medium-sized company may publish *instead of* revenue and cost of materials. Where this is set and `revenue` is null, this is the only top-line figure on file. It is not revenue and must not be compared with it: it is already net of input costs. */
-            gross_profit?: components["schemas"]["Money"] | null;
+            gross_profit: components["schemas"]["Money"] | null;
             /** @description Key profit-and-loss positions (Materialaufwand, Personalaufwand, Abschreibungen, Steuern, …). UK years: staff costs only (`personnel_expenses`, negative). `null` when the company filed no profit-and-loss statement for this year. */
-            income_statement?: components["schemas"]["IncomeStatementPositions"] | null;
+            income_statement: components["schemas"]["IncomeStatementPositions"] | null;
             /** @description Total liabilities and equity (Summe Passiva). */
-            liabilities_and_equity_total?: components["schemas"]["Money"] | null;
+            liabilities_and_equity_total: components["schemas"]["Money"] | null;
             /**
              * Object
              * @description Discriminator. Always `financial_metric`.
@@ -4114,11 +4333,18 @@ export interface components {
              */
             object: "financial_metric";
             /** @description Other operating income — `sonstige betriebliche Erträge` plus interest and commission income. Reported separately from `revenue`, which counts only Umsatzerlöse. */
-            other_operating_income?: components["schemas"]["Money"] | null;
+            other_operating_income: components["schemas"]["Money"] | null;
             /** @description Annual profit (Jahresüberschuss / Jahresfehlbetrag) for this year. */
-            profit?: components["schemas"]["Money"] | null;
-            /** @description Annual revenue (Umsatzerlöse) for this year. Null when the company did not publish it — see `size_class`, which says what the omission itself discloses. */
-            revenue?: components["schemas"]["Money"] | null;
+            profit: components["schemas"]["Money"] | null;
+            /** @description Annual revenue (Umsatzerlöse) for this year. Null when the company did not publish it — see `size_class`, which says what the omission itself discloses. For an insurer (`revenue_basis` `premiums` / `insurance_revenue`) it is gross premiums written / IFRS 17 insurance revenue. */
+            revenue: components["schemas"]["Money"] | null;
+            /**
+             * Revenue Basis
+             * @description What `revenue` measures. `turnover`: Umsatzerlöse / turnover. Insurers have no turnover: `premiums` is their gross premiums written (gebuchte Bruttobeiträge), `insurance_revenue` their IFRS 17 insurance revenue.
+             * @default turnover
+             * @enum {string}
+             */
+            revenue_basis: "turnover" | "premiums" | "insurance_revenue";
             /**
              * @description Highest revenue this company can have had in this fiscal year without losing the size class it filed under — a hard upper bound, not an estimate.
              *
@@ -4128,7 +4354,7 @@ export interface components {
              *       "currency": "EUR"
              *     }
              */
-            revenue_ceiling?: components["schemas"]["Money"] | null;
+            revenue_ceiling: components["schemas"]["Money"] | null;
             /**
              * Size Basis
              * @description Why `size_class` was assigned, as a stable code:
@@ -4137,23 +4363,24 @@ export interface components {
              *     - `rohergebnis` — P&L collapsed to a Rohergebnis (§ 276)
              *     - `declared` — the filing states its own class
              *     - `filed_221_ugb` — an Austrian filing states its § 221 UGB class
+             *     - `reported_figures_267` — two of the three § 267 criteria, as reported, settle the class
              *     - `ceiling_balance_sheet` / `ceiling_employees` — a second § 267 criterion is over its limit, which tightened the class
              * @example no_guv
              */
-            size_basis?: string | null;
+            size_basis: string | null;
             /**
              * Size Class
              * @description Statutory size class for this fiscal year — `kleinst`, `klein`, `mittelgross` or `gross` (§ 267 / § 267a HGB).
              *
-             *     Derived from the reliefs the filing claims, so it is an exact statement about the company's own filing, not an estimate. **Null never means large.** It means the filing asserts no size — typically because a full profit-and-loss statement was published, in which case `revenue` carries the answer directly.
+             *     Derived from the reliefs the filing claims (§ 326, § 276); without a relief, from the class the filing's Anhang declares, or from two of the three § 267 criteria (balance sheet total, revenue, employees) as reported. **Null never means large.** It means neither the filing nor its figures settle the class.
              * @example klein
              */
-            size_class?: string | null;
+            size_class: string | null;
             /**
              * Statement Scope
              * @description Which statement the figures come from: `entity` = the company's own (single-entity) Jahresabschluss, `group` = its own consolidated Konzernabschluss. `null` when unknown. In `history.metrics` (the headline) a year carries the company's own group statement when it published one, else its own statement; `history.by_scope` has both.
              */
-            statement_scope?: ("entity" | "group") | null;
+            statement_scope: ("entity" | "group") | null;
             /**
              * Year
              * @description Fiscal year.
@@ -4165,13 +4392,13 @@ export interface components {
          * @description One filed financial statement (Jahresabschluss / Konzernabschluss).
          */
         FinancialPublication: {
-            /** @description Reference to the PDF filing, when available. */
-            attachment?: components["schemas"]["BilanzAttachment"] | null;
+            /** @description The filed file, when available; download it by `file_id` when `downloadable` is true. */
+            attachment: components["schemas"]["BilanzAttachment"] | null;
             /**
              * Fiscal Year
              * @description Fiscal year the statement covers.
              */
-            fiscal_year?: number | null;
+            fiscal_year: number | null;
             /**
              * Id
              * @description Stable identifier for this filing.
@@ -4211,7 +4438,7 @@ export interface components {
              * Current Value
              * @description Value for the current fiscal year, in EUR.
              */
-            current_value?: number | null;
+            current_value: number | null;
             /**
              * Object
              * @description Discriminator. Always `financial_row`.
@@ -4223,7 +4450,7 @@ export interface components {
              * Previous Value
              * @description Value for the prior comparison year, in EUR.
              */
-            previous_value?: number | null;
+            previous_value: number | null;
             /**
              * Report Type
              * @description Statement part: `AKTIVA` (assets), `PASSIVA` (liabilities and equity) or `GUV` (profit and loss). Whether the row comes from the single-entity or the group statement is `statement_scope`.
@@ -4233,27 +4460,27 @@ export interface components {
              * Section
              * @description Top-level section heading.
              */
-            section?: string | null;
+            section: string | null;
             /**
              * Statement Scope
              * @description Which statement the figures come from: `entity` = the company's own (single-entity) Jahresabschluss, `group` = its own consolidated Konzernabschluss. `null` when unknown.
              */
-            statement_scope?: ("entity" | "group") | null;
+            statement_scope: ("entity" | "group") | null;
             /**
              * Subsection
              * @description Second-level heading.
              */
-            subsection?: string | null;
+            subsection: string | null;
             /**
              * Subsubsection
              * @description Third-level heading.
              */
-            subsubsection?: string | null;
+            subsubsection: string | null;
             /**
              * Subsubsubsection
              * @description Fourth-level heading.
              */
-            subsubsubsection?: string | null;
+            subsubsubsection: string | null;
             /**
              * Title
              * @description Line-item title as filed.
@@ -4271,9 +4498,9 @@ export interface components {
          */
         FinancialScopesBlock: {
             /** @description The company's own single-entity statements (Jahresabschluss). `null` when not requested via `scope`; empty arrays when the company files none (e.g. a holding that publishes only group accounts). */
-            entity?: components["schemas"]["FinancialStatementHistory"] | null;
+            entity: components["schemas"]["FinancialStatementHistory"] | null;
             /** @description The company's own consolidated statements (Konzernabschluss). `null` when not requested via `scope`; empty arrays for companies without group accounts. Never a parent's group accounts published for this company (§ 291/292 HGB). */
-            group?: components["schemas"]["FinancialStatementHistory"] | null;
+            group: components["schemas"]["FinancialStatementHistory"] | null;
             /**
              * Object
              * @description Discriminator. Always `financial_scopes`.
@@ -4292,22 +4519,22 @@ export interface components {
              * Assets
              * @description Every filed assets-side (Aktiva) row of this statement. Empty with `details=false`.
              */
-            assets?: components["schemas"]["FinancialRow"][];
+            assets: components["schemas"]["FinancialRow"][];
             /**
              * Employees
              * @description Employee counts read from this statement type: the company's own staff under `entity`, the whole group's under `group`. Empty when none was read from a statement of this type. The top-level `employee_history` carries the counts matching the headline figures' `statement_scope`.
              */
-            employees?: components["schemas"]["EmployeeYear"][];
+            employees: components["schemas"]["EmployeeYear"][];
             /**
              * Liabilities And Equity
              * @description Every filed liabilities-and-equity (Passiva) row of this statement. Empty with `details=false`.
              */
-            liabilities_and_equity?: components["schemas"]["FinancialRow"][];
+            liabilities_and_equity: components["schemas"]["FinancialRow"][];
             /**
              * Metrics
              * @description Annual metrics from this statement, one entry per fiscal year, with top-level positions. Empty when the company files no statement of this type.
              */
-            metrics?: components["schemas"]["FinancialMetric"][];
+            metrics: components["schemas"]["FinancialMetric"][];
             /**
              * Object
              * @description Discriminator. Always `financial_statement_history`.
@@ -4319,7 +4546,7 @@ export interface components {
              * Profit And Loss
              * @description Every filed profit-and-loss row of this statement. Empty with `details=false`.
              */
-            profit_and_loss?: components["schemas"]["FinancialRow"][];
+            profit_and_loss: components["schemas"]["FinancialRow"][];
             /**
              * Scope
              * @description `entity`: the company's own single-entity statements (Jahresabschluss); `group`: its own consolidated statements (Konzernabschluss).
@@ -4336,37 +4563,37 @@ export interface components {
              * Latest Employee Count
              * @description Employee count from the most recent year that reports one — see `latest_employee_count_year`.
              */
-            latest_employee_count?: number | null;
+            latest_employee_count: number | null;
             /**
              * Latest Employee Count Year
              * @description Year `latest_employee_count` is for.
              */
-            latest_employee_count_year?: number | null;
+            latest_employee_count_year: number | null;
             /** @description Equity (Eigenkapital) reported for `latest_fiscal_year`. Only on the financials endpoint; `null` when that year's balance sheet does not show it. */
-            latest_equity?: components["schemas"]["Money"] | null;
+            latest_equity: components["schemas"]["Money"] | null;
             /**
              * Latest Fiscal Year
              * @description Fiscal year of the latest reported figures.
              */
-            latest_fiscal_year?: number | null;
+            latest_fiscal_year: number | null;
             /** @description Annual profit (Jahresüberschuss / Bilanzgewinn) from the most recent fiscal year that reports one — see `latest_profit_year`. */
-            latest_profit?: components["schemas"]["Money"] | null;
+            latest_profit: components["schemas"]["Money"] | null;
             /**
              * Latest Profit Year
              * @description Fiscal year `latest_profit` is for.
              */
-            latest_profit_year?: number | null;
+            latest_profit_year: number | null;
             /** @description Revenue (Umsatzerlöse) from the most recent fiscal year that reports one — see `latest_revenue_year`. Small and medium-sized companies file no profit-and-loss statement, so this is often `null`. */
-            latest_revenue?: components["schemas"]["Money"] | null;
+            latest_revenue: components["schemas"]["Money"] | null;
             /**
              * Latest Revenue Year
              * @description Fiscal year `latest_revenue` is for.
              */
-            latest_revenue_year?: number | null;
+            latest_revenue_year: number | null;
             /** @description Total assets reported for `latest_fiscal_year`. */
-            latest_total_assets?: components["schemas"]["Money"] | null;
+            latest_total_assets: components["schemas"]["Money"] | null;
             /** @description Total liabilities and equity reported for `latest_fiscal_year`. */
-            latest_total_liabilities_and_equity?: components["schemas"]["Money"] | null;
+            latest_total_liabilities_and_equity: components["schemas"]["Money"] | null;
             /**
              * Object
              * @description Discriminator. Always `financial_summary`.
@@ -4378,7 +4605,7 @@ export interface components {
              * Statement Scope
              * @description Which statement the latest fiscal year's headline figures come from: `group` when the company published its own consolidated Konzernabschluss for that year, else `entity` (its own Jahresabschluss).
              */
-            statement_scope?: ("entity" | "group") | null;
+            statement_scope: ("entity" | "group") | null;
         };
         /**
          * FirstRegisterEntry
@@ -4390,31 +4617,31 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * First Registered Date
              * @description Date the company was first entered in a German register (Tag der ersten Eintragung). Earlier than `entry_date` when the extract starts after a court transfer or a digitisation.
              * @example 1961-04-27
              */
-            first_registered_date?: string | null;
+            first_registered_date: string | null;
             /**
              * Founding Document Date
              * @description Date of that document.
              * @example 1960-07-06
              */
-            founding_document_date?: string | null;
+            founding_document_date: string | null;
             /**
              * Founding Document Type
              * @description Constitutional document as filed: `Satzung`, `Gesellschaftsvertrag` or `Statut`.
              * @example Satzung
              */
-            founding_document_type?: string | null;
+            founding_document_type: string | null;
             /**
              * Object
              * @description Discriminator. Always `first_register_entry`.
@@ -4444,22 +4671,22 @@ export interface components {
              * As Of
              * @description Date of the register snapshot this rests on. A director who resigned after this date is not yet reflected.
              */
-            as_of?: string | null;
+            as_of: string | null;
             /**
              * Evidence Source
              * @description Register information supporting this assessment.
              */
-            evidence_source?: string | null;
+            evidence_source: string | null;
             /**
              * Family Confidence
              * @description `confirmed` rests on two identified people; `likely` on the name alone.
              */
-            family_confidence?: ("confirmed" | "likely") | null;
+            family_confidence: ("confirmed" | "likely") | null;
             /**
              * Family Managed
              * @description Whether two or more members of one family hold an ownership or governing role. `null` when the register shows only one person and the company name carries no family signal — there is then nothing to compare against, which is not the same as unrelated.
              */
-            family_managed?: boolean | null;
+            family_managed: boolean | null;
             /**
              * Family Signals
              * @description Which signals fired: `shared_surname`, `eponymous` (a person's surname is in the company name), `lexical` (`Gebr.`, `& Söhne`), `multigenerational` (relatives a generation apart), `shared_address`.
@@ -4468,12 +4695,12 @@ export interface components {
              *       "eponymous"
              *     ]
              */
-            family_signals?: string[];
+            family_signals: string[];
             /**
              * Family Surname
              * @description Normalised surname the family signal rests on.
              */
-            family_surname?: string | null;
+            family_surname: string | null;
             /**
              * Founder Count
              * @description How many natural persons were identified at first registration.
@@ -4484,22 +4711,22 @@ export interface components {
              * Founder Led
              * @description Whether someone holding a role at first registration is still in office. `null` when the chronological extract is missing or its first entry is not the founding — a transfer from another register court, an Umwandlung (Formwechsel, Verschmelzung, Spaltung), or an entry citing a far older charter. `founders` is then empty too: the officers on that day are not founders.
              */
-            founder_led?: boolean | null;
+            founder_led: boolean | null;
             /**
              * Founder Led Confidence
              * @description `likely` when the company was renamed shortly after registration, the signature of a shelf company (Vorratsgesellschaft) whose first officer is the provider's nominee rather than a founder.
              */
-            founder_led_confidence?: ("confirmed" | "likely") | null;
+            founder_led_confidence: ("confirmed" | "likely") | null;
             /**
              * Founder Led Since
              * @description Start of the longest-serving founder's tenure.
              */
-            founder_led_since?: string | null;
+            founder_led_since: string | null;
             /**
              * Founders
              * @description The identified founders.
              */
-            founders?: components["schemas"]["FounderRecordItem"][];
+            founders: components["schemas"]["FounderRecordItem"][];
             /**
              * Object
              * @description Discriminator. Always `founder_profile`.
@@ -4511,12 +4738,12 @@ export interface components {
              * Oldest Founder Birth Year
              * @description Birth year of the oldest founder still serving.
              */
-            oldest_founder_birth_year?: number | null;
+            oldest_founder_birth_year: number | null;
             /**
              * Succession Risk
              * @description Whether the oldest serving founder has reached 65. `null` when the company is not founder-led, or no founder birth date is on record.
              */
-            succession_risk?: boolean | null;
+            succession_risk: boolean | null;
         };
         /**
          * FounderRecordItem
@@ -4527,23 +4754,23 @@ export interface components {
              * Birth Year
              * @description Year of birth, when the register records a birth date.
              */
-            birth_year?: number | null;
+            birth_year: number | null;
             /**
              * Entry Date
              * @description Date of the first register entry.
              * @example 2006-09-20
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * First Name
              * @description Given name as filed.
              */
-            first_name?: string | null;
+            first_name: string | null;
             /**
              * Last Name
              * @description Family name as filed.
              */
-            last_name?: string | null;
+            last_name: string | null;
             /**
              * Object
              * @description Discriminator. Always `founder`.
@@ -4556,12 +4783,12 @@ export interface components {
              * @description Role held at first registration (e.g. `Geschäftsführer`, `Kommanditist`).
              * @example Geschäftsführer
              */
-            role?: string | null;
+            role: string | null;
             /**
              * Share Percent
              * @description Capital share held at founding, in percent. Only limited partners (Kommanditisten) record this in the register; for every other legal form the founding cap table is not public register data and this is `null`.
              */
-            share_percent?: number | null;
+            share_percent: number | null;
             /**
              * Still Serving
              * @description Whether this person is still in office.
@@ -4583,7 +4810,7 @@ export interface components {
              * @description Timestamp (UTC) of the last successful refresh of the underlying data slice from the register. Compare against your own staleness tolerance to decide whether to re-issue the call with `fetch_realtime=true`. `null` when the slice has never been successfully fetched for this company.
              * @example 2026-04-30T12:14:08Z
              */
-            last_checked_at?: string | null;
+            last_checked_at: string | null;
             /**
              * Object
              * @description Discriminator. Always `freshness`.
@@ -4633,7 +4860,7 @@ export interface components {
              * @description Newest fiscal year of this company's own accounts on record, `null` when it has published none.
              * @example 2012
              */
-            own_accounts_latest_year?: number | null;
+            own_accounts_latest_year: number | null;
             /** @description The parent whose consolidated accounts include this company. `reporting_year` is the newest fiscal year they do. */
             parent: components["schemas"]["RelatedCompany"];
             /**
@@ -4652,17 +4879,17 @@ export interface components {
              * Address
              * @description Branch address as filed.
              */
-            address?: string | null;
+            address: string | null;
             /**
              * City
              * @description Branch seat.
              */
-            city?: string | null;
+            city: string | null;
             /**
              * Name
              * @description Branch name as filed.
              */
-            name?: string | null;
+            name: string | null;
             /**
              * Object
              * @description Discriminator. Always `branch`.
@@ -4674,17 +4901,17 @@ export interface components {
              * Register Court
              * @description Court registering the branch, if filed.
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Register number of the branch entry.
              */
-            register_number?: string | null;
+            register_number: string | null;
             /**
              * Register Type
              * @description Register type of the branch entry.
              */
-            register_type?: string | null;
+            register_type: string | null;
         };
         /**
          * HistoryCoverage
@@ -4702,7 +4929,7 @@ export interface components {
              * Reason
              * @description Customer-safe explanation when `status` is `not_available`.
              */
-            reason?: string | null;
+            reason: string | null;
             /**
              * Status
              * @description `available`: the chronological register history is available and the timelines below are populated. For a UK company it is built from Companies House data, which has no chronological extract: the incorporation (`first_entry`), dated name changes (`names`), the current registered office (`business_addresses`, undated) and the current officers' appointments (`board_changes`). `not_available`: no extract exists for this company — the Swiss commercial register and the Irish Companies Registration Office (CRO) publish none, none is offered for Spanish companies, Austrian history is not available yet, for a UK company no dated Companies House data is held yet, and for a German company none has been retrieved yet (`fetch_realtime=true` retrieves it). The register timelines are then empty and the call is not charged. Swiss companies and UK companies still receive their legal-status timeline from the Swiss Official Gazette of Commerce (SHAB) and Companies House respectively, Irish companies theirs from the CRO register, and Spanish companies theirs from the official gazette BORME (from 2009 on).
@@ -4727,13 +4954,13 @@ export interface components {
              * Annual Return Overdue
              * @description `true` when `next_annual_return_due` is before today and the company is not dissolved. `false` for a dissolved company. `null` when no date is known. Overdue does not mean struck off: see `register_status`.
              */
-            annual_return_overdue?: boolean | null;
+            annual_return_overdue: boolean | null;
             /**
              * Company Number
              * @description CRO company number, without leading zeros.
              * @example 368047
              */
-            company_number?: string | null;
+            company_number: string | null;
             /**
              * Cro Search Url
              * @description The CRO's public company search (CORE). It has no stable link per company: search for `company_number` there. Copies of filed documents are sold by the CRO.
@@ -4744,22 +4971,22 @@ export interface components {
              * Data As Of
              * @description Date of the register data the block was read from.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Last Accounts Made Up To
              * @description End of the period covered by the latest accounts filed with the CRO.
              */
-            last_accounts_made_up_to?: string | null;
+            last_accounts_made_up_to: string | null;
             /**
              * Last Annual Return On
              * @description Date of the latest annual return filed with the CRO.
              */
-            last_annual_return_on?: string | null;
+            last_annual_return_on: string | null;
             /**
              * Next Annual Return Due
              * @description Next annual return date the CRO states for the company.
              */
-            next_annual_return_due?: string | null;
+            next_annual_return_due: string | null;
             /**
              * Object
              * @description Discriminator. Always `ie_filing_status`.
@@ -4772,12 +4999,12 @@ export interface components {
              * @description Company status as the CRO states it, e.g. `Normal`, `Strike Off Listed`, `Liquidation`, `Dissolved`.
              * @example Normal
              */
-            register_status?: string | null;
+            register_status: string | null;
             /**
              * Register Status Date
              * @description Date the CRO gives for the current `register_status`.
              */
-            register_status_date?: string | null;
+            register_status_date: string | null;
         };
         /**
          * IncomeStatementPositions
@@ -4790,19 +5017,19 @@ export interface components {
          */
         IncomeStatementPositions: {
             /** @description Materialaufwand. Expenses are negative, as filed. */
-            cost_of_materials?: components["schemas"]["Money"] | null;
+            cost_of_materials: components["schemas"]["Money"] | null;
             /** @description Abschreibungen auf immaterielle Vermögensgegenstände des Anlagevermögens und Sachanlagen. Negative, as filed. */
-            depreciation_and_amortization?: components["schemas"]["Money"] | null;
+            depreciation_and_amortization: components["schemas"]["Money"] | null;
             /** @description Erträge aus Beteiligungen. */
-            income_from_investments?: components["schemas"]["Money"] | null;
+            income_from_investments: components["schemas"]["Money"] | null;
             /** @description Steuern vom Einkommen und vom Ertrag. Negative, as filed; positive for a refund. */
-            income_taxes?: components["schemas"]["Money"] | null;
+            income_taxes: components["schemas"]["Money"] | null;
             /** @description Zinsen und ähnliche Aufwendungen. Negative, as filed. */
-            interest_expenses?: components["schemas"]["Money"] | null;
+            interest_expenses: components["schemas"]["Money"] | null;
             /** @description Sonstige Zinsen und ähnliche Erträge. */
-            interest_income?: components["schemas"]["Money"] | null;
+            interest_income: components["schemas"]["Money"] | null;
             /** @description Jahresüberschuss / Jahresfehlbetrag as filed in the profit-and-loss statement. */
-            net_income?: components["schemas"]["Money"] | null;
+            net_income: components["schemas"]["Money"] | null;
             /**
              * Object
              * @description Discriminator. Always `income_statement_positions`.
@@ -4811,19 +5038,19 @@ export interface components {
              */
             object: "income_statement_positions";
             /** @description Betriebsergebnis, when the filing states it (most HGB filings do not). */
-            operating_result?: components["schemas"]["Money"] | null;
+            operating_result: components["schemas"]["Money"] | null;
             /** @description Sonstige betriebliche Aufwendungen. Negative, as filed. */
-            other_operating_expenses?: components["schemas"]["Money"] | null;
+            other_operating_expenses: components["schemas"]["Money"] | null;
             /** @description Sonstige betriebliche Erträge. */
-            other_operating_income?: components["schemas"]["Money"] | null;
+            other_operating_income: components["schemas"]["Money"] | null;
             /** @description Sonstige Steuern. Negative, as filed. */
-            other_taxes?: components["schemas"]["Money"] | null;
+            other_taxes: components["schemas"]["Money"] | null;
             /** @description Personalaufwand. Negative, as filed. */
-            personnel_expenses?: components["schemas"]["Money"] | null;
+            personnel_expenses: components["schemas"]["Money"] | null;
             /** @description Ergebnis nach Steuern. */
-            result_after_taxes?: components["schemas"]["Money"] | null;
+            result_after_taxes: components["schemas"]["Money"] | null;
             /** @description Umsatzerlöse, as filed in this year's profit-and-loss statement. */
-            revenue?: components["schemas"]["Money"] | null;
+            revenue: components["schemas"]["Money"] | null;
         };
         /**
          * IndustryBlock
@@ -4841,12 +5068,12 @@ export interface components {
              * Primary Wz 2025 Code
              * @description Marked primary WZ 2025 code, or the highest-confidence code when none is marked. Dotted-hierarchy format, e.g. `62.01.9`.
              */
-            primary_wz_2025_code?: string | null;
+            primary_wz_2025_code: string | null;
             /**
              * Wz 2025 Codes
              * @description Ranked WZ 2025 candidates with confidence scores.
              */
-            wz_2025_codes?: components["schemas"]["Wz2025Score"][];
+            wz_2025_codes: components["schemas"]["Wz2025Score"][];
         };
         /**
          * IndustrySlug
@@ -4866,12 +5093,12 @@ export interface components {
              * Case Number
              * @description Insolvency case number (Aktenzeichen). Swiss companies have no case number.
              */
-            case_number?: string | null;
+            case_number: string | null;
             /**
              * Court Name
              * @description Name of the insolvency court, when proceedings are open; bankruptcy office or court for Swiss companies.
              */
-            court_name?: string | null;
+            court_name: string | null;
             /**
              * Current Status
              * @description Current stage of the proceeding. `preliminary` — vorläufige Insolvenzverwaltung / Sicherungsmaßnahmen / provisorische Nachlassstundung. `in_insolvency` — Verfahren eröffnet / Konkurseröffnung / definitive Nachlassstundung. `rejected` — Abweisung mangels Masse / Einstellung mangels Aktiven. `terminated` — Verfahren aufgehoben / Schluss des Konkursverfahrens / Nachlassvertrag mit Vermögensabtretung. `in_liquidation` / `dissolved` — no insolvency proceeding, the company was dissolved under corporate law. `active` — no proceeding.
@@ -4901,7 +5128,7 @@ export interface components {
              * Most Recent Event At
              * @description Date of the most recent insolvency event on record.
              */
-            most_recent_event_at?: string | null;
+            most_recent_event_at: string | null;
             /**
              * Object
              * @description Discriminator. Always `insolvency_status`.
@@ -4918,9 +5145,91 @@ export interface components {
         };
         /**
          * InsolvencyCategory
+         * @description Kind of insolvency notice, in the wording of the country's own notices. Filter values are these names exactly (case-insensitive); the table gives the English meaning.
+         *
+         *     | Value | Country | Meaning |
+         *     |---|---|---|
+         *     | `Abweisungen mangels Masse` | DE | Dismissal for lack of assets |
+         *     | `Administration` | GB | Administration |
+         *     | `Apertura de la fase de liquidación` | ES | Liquidation phase opened |
+         *     | `Aufhebung der Nachlassstundung` | CH | Moratorium lifted |
+         *     | `Bestätigung des Nachlassvertrages` | CH | Composition agreement confirmed |
+         *     | `Company voluntary arrangement` | GB | Company voluntary arrangement |
+         *     | `Conclusión del concurso` | ES | Insolvency proceedings concluded |
+         *     | `Creditors' voluntary liquidation` | GB | Creditors' voluntary liquidation |
+         *     | `Declaración de concurso` | ES | Insolvency declared |
+         *     | `Definitive Nachlassstundung` | CH | Definitive debt-restructuring moratorium |
+         *     | `Einstellung mangels Aktiven` | CH | Proceedings suspended for lack of assets |
+         *     | `Eröffnungen` | DE | Opening |
+         *     | `Iesniegts maksātnespējas procesa pieteikums` | LV | Insolvency application filed |
+         *     | `Izpildīts kreditoru prasījumu segšanas plāns` | LV | Creditor settlement plan fulfilled |
+         *     | `Izpildīts tiesiskās aizsardzības pasākumu plāns` | LV | Legal protection plan fulfilled |
+         *     | `Konkurs opphevet` | NO | Bankruptcy lifted |
+         *     | `Konkurs åpnet` | NO | Bankruptcy opened |
+         *     | `Konkurseröffnung` | CH | Bankruptcy opened |
+         *     | `Konkursverfahren eröffnet` | AT | Bankruptcy proceedings opened |
+         *     | `Lõpparuande kinnitamisega pankrotimenetluse lõpetamise teade` | EE | Bankruptcy proceedings ended on the final report |
+         *     | `Maksātnespējas process` | LV | Insolvency proceedings opened |
+         *     | `Maksātnespējas process izbeigts mantas neesamības dēļ` | LV | Ended for lack of assets |
+         *     | `Moratorium` | GB | Moratorium |
+         *     | `Nachlassvertrag mit Vermögensabtretung` | CH | Composition agreement with assignment of assets |
+         *     | `Nichteröffnung mangels Vermögens` | AT | Not opened for lack of assets |
+         *     | `Noslēgts izlīgums` | LV | Settlement concluded |
+         *     | `Oddalenie wniosku o ogłoszenie upadłości` | PL | Bankruptcy petition dismissed |
+         *     | `Ogłoszenie upadłości` | PL | Bankruptcy declared |
+         *     | `Otwarcie postępowania restrukturyzacyjnego` | PL | Restructuring proceedings opened |
+         *     | `Overseas winding up` | GB | Overseas winding up |
+         *     | `Pabeigta bankrota procedūra` | LV | Bankruptcy completed |
+         *     | `Pabeigta sanācija` | LV | Rehabilitation completed |
+         *     | `Pankroti väljakuulutamise teade` | EE | Notice of bankruptcy declaration |
+         *     | `Pankroti väljakuulutamiskanne` | EE | Bankruptcy declared |
+         *     | `Pankrotiavalduse menetluse raugemine` | EE | Bankruptcy petition lapsed for lack of assets |
+         *     | `Pankrotihalduri vahetumise teade` | EE | Change of bankruptcy trustee |
+         *     | `Pankrotimenetluse lõpetamise teade` | EE | Notice of the end of bankruptcy proceedings |
+         *     | `Pankrotimenetluse lõppemine` | EE | Bankruptcy proceedings ended |
+         *     | `Pankrotimenetluse raugemine` | EE | Bankruptcy proceedings lapsed for lack of assets |
+         *     | `Parādnieks nokārtojis saistības` | LV | Debtor settled its obligations |
+         *     | `Pasludināts maksātnespējas process` | LV | Insolvency declared (after legal protection) |
+         *     | `Povolení reorganizace` | CZ | Reorganisation permitted |
+         *     | `Process izbeigts` | LV | Proceedings ended |
+         *     | `Prohlášení konkursu` | CZ | Bankruptcy declared |
+         *     | `Provisorische Nachlassstundung` | CH | Provisional debt-restructuring moratorium |
+         *     | `Pāreja uz tiesiskās aizsardzības procesu` | LV | Transition to legal protection proceedings |
+         *     | `Receivership` | GB | Receivership |
+         *     | `Rekonstruksjon` | NO | Reconstruction proceedings opened |
+         *     | `Rekonstruksjon avsluttet` | NO | Reconstruction proceedings ended |
+         *     | `Sanierungsverfahren eröffnet` | AT | Restructuring proceedings opened |
+         *     | `Schluss des Konkursverfahrens` | CH | Bankruptcy proceedings closed |
+         *     | `Schuldenruf` | CH | Call to creditors |
+         *     | `Sicherungsmaßnahmen` | DE | Protective measures |
+         *     | `Slettet etter konkurs` | NO | Deleted after bankruptcy |
+         *     | `Tiesiskās aizsardzības pasākumu plāns neatbilst likumam` | LV | Legal protection plan unlawful |
+         *     | `Tiesiskās aizsardzības pasākumu plāns netiek pildīts` | LV | Legal protection plan not fulfilled |
+         *     | `Tiesiskās aizsardzības pasākumu plāns noraidīts` | LV | Legal protection plan rejected |
+         *     | `Tiesiskās aizsardzības process` | LV | Legal protection proceedings opened |
+         *     | `Tiesvedības izbeigšana` | LV | Court proceedings terminated |
+         *     | `Utenlandsk insolvensbehandling` | NO | Foreign insolvency proceedings |
+         *     | `Utenlandsk insolvensbehandling avsluttet` | NO | Foreign insolvency proceedings ended |
+         *     | `Võlausaldajate esimese üldkoosoleku toimumise teade` | EE | First creditors' meeting |
+         *     | `Widerruf des Konkurses` | CH | Bankruptcy revoked |
+         *     | `Winding-up order` | GB | Winding-up order |
+         *     | `Zahájení insolvenčního řízení` | CZ | Insolvency proceedings started |
+         *     | `Zakończenie postępowania restrukturyzacyjnego` | PL | Restructuring proceedings ended |
+         *     | `Zakończenie postępowania upadłościowego` | PL | Bankruptcy proceedings ended |
+         *     | `Zamítnutí insolvenčního návrhu pro nedostatek majetku` | CZ | Dismissed for lack of assets |
+         *     | `Zrušení konkursu` | CZ | Bankruptcy cancelled |
+         *     | `bankruptcy` | BE | Bankruptcy |
+         *     | `creditors_voluntary_liquidation` | IE | Creditors' voluntary liquidation |
+         *     | `examiner_appointed` | IE | Examiner appointed |
+         *     | `judicial_reorganisation` | BE | Judicial reorganisation |
+         *     | `receiver_appointed` | IE | Receiver appointed |
+         *     | `winding_up_order` | IE | Winding-up order |
+         *     | `winding_up_petition` | IE | Winding-up petition |
+         *     | `Úpadek` | CZ | Insolvency declared |
+         *     | `Ārpustiesas tiesiskās aizsardzības process` | LV | Out-of-court legal protection proceedings |
          * @enum {string}
          */
-        InsolvencyCategory: "Abweisungen mangels Masse" | "Administration" | "Apertura de la fase de liquidación" | "Aufhebung der Nachlassstundung" | "Bestätigung des Nachlassvertrages" | "Company voluntary arrangement" | "Conclusión del concurso" | "Creditors' voluntary liquidation" | "Declaración de concurso" | "Definitive Nachlassstundung" | "Einstellung mangels Aktiven" | "Eröffnungen" | "Iesniegts maksātnespējas procesa pieteikums" | "Izpildīts kreditoru prasījumu segšanas plāns" | "Izpildīts tiesiskās aizsardzības pasākumu plāns" | "Konkurs opphevet" | "Konkurs åpnet" | "Konkurseröffnung" | "Konkursverfahren eröffnet" | "Maksātnespējas process" | "Maksātnespējas process izbeigts mantas neesamības dēļ" | "Moratorium" | "Nachlassvertrag mit Vermögensabtretung" | "Nichteröffnung mangels Vermögens" | "Noslēgts izlīgums" | "Oddalenie wniosku o ogłoszenie upadłości" | "Ogłoszenie upadłości" | "Otwarcie postępowania restrukturyzacyjnego" | "Overseas winding up" | "Pabeigta bankrota procedūra" | "Pabeigta sanācija" | "Parādnieks nokārtojis saistības" | "Pasludināts maksātnespējas process" | "Povolení reorganizace" | "Process izbeigts" | "Prohlášení konkursu" | "Provisorische Nachlassstundung" | "Pāreja uz tiesiskās aizsardzības procesu" | "Receivership" | "Rekonstruksjon" | "Rekonstruksjon avsluttet" | "Sanierungsverfahren eröffnet" | "Schluss des Konkursverfahrens" | "Schuldenruf" | "Sicherungsmaßnahmen" | "Slettet etter konkurs" | "Tiesiskās aizsardzības pasākumu plāns neatbilst likumam" | "Tiesiskās aizsardzības pasākumu plāns netiek pildīts" | "Tiesiskās aizsardzības pasākumu plāns noraidīts" | "Tiesiskās aizsardzības process" | "Tiesvedības izbeigšana" | "Utenlandsk insolvensbehandling" | "Utenlandsk insolvensbehandling avsluttet" | "Widerruf des Konkurses" | "Winding-up order" | "Zahájení insolvenčního řízení" | "Zakończenie postępowania restrukturyzacyjnego" | "Zakończenie postępowania upadłościowego" | "Zamítnutí insolvenčního návrhu pro nedostatek majetku" | "Zrušení konkursu" | "bankruptcy" | "creditors_voluntary_liquidation" | "examiner_appointed" | "judicial_reorganisation" | "receiver_appointed" | "winding_up_order" | "winding_up_petition" | "Úpadek" | "Ārpustiesas tiesiskās aizsardzības process";
+        InsolvencyCategory: "Abweisungen mangels Masse" | "Administration" | "Apertura de la fase de liquidación" | "Aufhebung der Nachlassstundung" | "Bestätigung des Nachlassvertrages" | "Company voluntary arrangement" | "Conclusión del concurso" | "Creditors' voluntary liquidation" | "Declaración de concurso" | "Definitive Nachlassstundung" | "Einstellung mangels Aktiven" | "Eröffnungen" | "Iesniegts maksātnespējas procesa pieteikums" | "Izpildīts kreditoru prasījumu segšanas plāns" | "Izpildīts tiesiskās aizsardzības pasākumu plāns" | "Konkurs opphevet" | "Konkurs åpnet" | "Konkurseröffnung" | "Konkursverfahren eröffnet" | "Lõpparuande kinnitamisega pankrotimenetluse lõpetamise teade" | "Maksātnespējas process" | "Maksātnespējas process izbeigts mantas neesamības dēļ" | "Moratorium" | "Nachlassvertrag mit Vermögensabtretung" | "Nichteröffnung mangels Vermögens" | "Noslēgts izlīgums" | "Oddalenie wniosku o ogłoszenie upadłości" | "Ogłoszenie upadłości" | "Otwarcie postępowania restrukturyzacyjnego" | "Overseas winding up" | "Pabeigta bankrota procedūra" | "Pabeigta sanācija" | "Pankroti väljakuulutamise teade" | "Pankroti väljakuulutamiskanne" | "Pankrotiavalduse menetluse raugemine" | "Pankrotihalduri vahetumise teade" | "Pankrotimenetluse lõpetamise teade" | "Pankrotimenetluse lõppemine" | "Pankrotimenetluse raugemine" | "Parādnieks nokārtojis saistības" | "Pasludināts maksātnespējas process" | "Povolení reorganizace" | "Process izbeigts" | "Prohlášení konkursu" | "Provisorische Nachlassstundung" | "Pāreja uz tiesiskās aizsardzības procesu" | "Receivership" | "Rekonstruksjon" | "Rekonstruksjon avsluttet" | "Sanierungsverfahren eröffnet" | "Schluss des Konkursverfahrens" | "Schuldenruf" | "Sicherungsmaßnahmen" | "Slettet etter konkurs" | "Tiesiskās aizsardzības pasākumu plāns neatbilst likumam" | "Tiesiskās aizsardzības pasākumu plāns netiek pildīts" | "Tiesiskās aizsardzības pasākumu plāns noraidīts" | "Tiesiskās aizsardzības process" | "Tiesvedības izbeigšana" | "Utenlandsk insolvensbehandling" | "Utenlandsk insolvensbehandling avsluttet" | "Võlausaldajate esimese üldkoosoleku toimumise teade" | "Widerruf des Konkurses" | "Winding-up order" | "Zahájení insolvenčního řízení" | "Zakończenie postępowania restrukturyzacyjnego" | "Zakończenie postępowania upadłościowego" | "Zamítnutí insolvenčního návrhu pro nedostatek majetku" | "Zrušení konkursu" | "bankruptcy" | "creditors_voluntary_liquidation" | "examiner_appointed" | "judicial_reorganisation" | "receiver_appointed" | "winding_up_order" | "winding_up_petition" | "Úpadek" | "Ārpustiesas tiesiskās aizsardzības process";
         /**
          * Jurisdiction
          * @enum {string}
@@ -4941,13 +5250,13 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Legal Form
              * @description Legal form as filed.
@@ -4965,7 +5274,7 @@ export interface components {
              * Previous Legal Form
              * @description Legal form before this entry. `null` for the first.
              */
-            previous_legal_form?: string | null;
+            previous_legal_form: string | null;
         };
         /**
          * LegalStatus
@@ -4989,7 +5298,7 @@ export interface components {
              * Case Number
              * @description Insolvency case number (Aktenzeichen), when the entry states one. Swiss companies have no case number.
              */
-            case_number?: string | null;
+            case_number: string | null;
             /**
              * Category
              * @description Event type, in the shared German vocabulary: `Sicherungsmaßnahmen`, `Eröffnungen`, `Abweisungen mangels Masse`, `Aufhebung Sicherungsmaßnahmen`, `Aufhebung des Verfahrens`, `Auflösung durch Gesellschafterbeschluss`, `Auflösung mit Fortführung`, `Auflösung`, `Fortsetzung der Gesellschaft` (registered continuation of a dissolved company). Swiss Official Gazette of Commerce (SHAB) notices for Swiss companies: `Konkurseröffnung`, `Einstellung mangels Aktiven`, `Schluss des Konkursverfahrens`, `Widerruf des Konkurses`, `Provisorische Nachlassstundung`, `Definitive Nachlassstundung`, `Aufhebung der Nachlassstundung`, `Bestätigung des Nachlassvertrages`, `Nachlassvertrag mit Vermögensabtretung`. Companies House insolvency cases and statuses (`companies_house`), in English: `Winding-up order`, `Creditors' voluntary liquidation`, `Members' voluntary liquidation` (solvent), `Overseas winding up`, `Winding up concluded`, `Administration`, `Administration ended`, `Company voluntary arrangement`, `Company voluntary arrangement ended`, `Receivership`, `Receivership ended`, `Moratorium`, `Moratorium ended`, `Restructuring plan`, `Proposal to strike off`. The Irish Companies Registration Office (`cro`): `Proposal to strike off` (a company on the strike-off list).
@@ -5000,12 +5309,12 @@ export interface components {
              * Court Name
              * @description Court named in the entry; bankruptcy office or court for Swiss companies.
              */
-            court_name?: string | null;
+            court_name: string | null;
             /**
              * Decision Date
              * @description Date of the court order or shareholder resolution (Beschluss).
              */
-            decision_date?: string | null;
+            decision_date: string | null;
             /**
              * Dissolved
              * @description `true` when this event dissolves the company.
@@ -5016,17 +5325,17 @@ export interface components {
              * Effective Date
              * @description When a dissolution takes effect, if later than the decision.
              */
-            effective_date?: string | null;
+            effective_date: string | null;
             /**
              * Entry Number
              * @description Running register entry number (laufende Nummer).
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Event Date
              * @description Register entry date, portal publication date, or the Swiss Official Gazette of Commerce (SHAB) publication date for `shab`. `null` when the source records no date.
              */
-            event_date?: string | null;
+            event_date: string | null;
             /**
              * Ex Officio
              * @description `true` when entered von Amts wegen.
@@ -5040,7 +5349,7 @@ export interface components {
              *       "§ 60 Abs. 1 GmbHG"
              *     ]
              */
-            legal_basis?: string[];
+            legal_basis: string[];
             /**
              * Object
              * @description Discriminator. Always `legal_status_event`.
@@ -5056,9 +5365,9 @@ export interface components {
             self_administration: boolean;
             /**
              * Sources
-             * @description Register or official publication venue recording this event: the commercial register, Insolvenzbekanntmachungen, the Swiss Official Gazette of Commerce (SHAB), the Austrian Firmenbuch, Companies House, the Irish Companies Registration Office (CRO) or Iris Oifigiúil (`iris`), the Spanish BORME (`borme`), the Polish National Court Register (`krs`), the Czech public register (`czvr`) and insolvency register (`cz_isir`), the Belgian Crossroads Bank for Enterprises (`kbo`), the Latvian Register of Enterprises (`urlv`) or the Danish Central Business Register (`dkcvr`).
+             * @description Register or official publication venue recording this event: the commercial register, Insolvenzbekanntmachungen, the Swiss Official Gazette of Commerce (SHAB), the Austrian Firmenbuch, Companies House, the Irish Companies Registration Office (CRO) or Iris Oifigiúil (`iris`), the Spanish BORME (`borme`), the Polish National Court Register (`krs`) or the Polish court and economic gazette Monitor Sądowy i Gospodarczy (`msig`, announcements only, no status of their own), the Czech public register (`czvr`) and insolvency register (`cz_isir`), the Belgian Crossroads Bank for Enterprises (`kbo`), the Latvian Register of Enterprises (`urlv`) or the Danish Central Business Register (`dkcvr`).
              */
-            sources?: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house" | "cro" | "iris" | "borme" | "krs" | "czvr" | "cz_isir" | "kbo" | "urlv" | "dkcvr" | "brreg")[];
+            sources: ("si" | "cd" | "portal" | "shab" | "firmenbuch" | "companies_house" | "cro" | "iris" | "borme" | "krs" | "czvr" | "cz_isir" | "kbo" | "urlv" | "dkcvr" | "brreg" | "arireg" | "msig")[];
         };
         /**
          * LeiGraphBlock
@@ -5069,7 +5378,7 @@ export interface components {
              * Direct Children
              * @description Direct children in the LEI graph, ordered by legal name. At most 25 — `direct_children_total` says how many there are.
              */
-            direct_children?: components["schemas"]["LeiRelative"][];
+            direct_children: components["schemas"]["LeiRelative"][];
             /**
              * Direct Children Total
              * @description Number of direct children in the LEI graph, including any beyond the 25 listed in `direct_children`.
@@ -5077,12 +5386,12 @@ export interface components {
              */
             direct_children_total: number;
             /** @description Direct parent in the LEI graph, when reported. */
-            direct_parent?: components["schemas"]["LeiRelative"] | null;
+            direct_parent: components["schemas"]["LeiRelative"] | null;
             /**
              * Lei Code
              * @description The company's own LEI code, when assigned.
              */
-            lei_code?: string | null;
+            lei_code: string | null;
             /**
              * Object
              * @description Discriminator. Always `lei_graph`.
@@ -5091,7 +5400,7 @@ export interface components {
              */
             object: "lei_graph";
             /** @description Ultimate parent in the LEI graph, when reported and not the direct parent. Its `eu_id` is set when the parent is a company in our registers, in any supported country. */
-            ultimate_parent?: components["schemas"]["LeiRelative"] | null;
+            ultimate_parent: components["schemas"]["LeiRelative"] | null;
         };
         /**
          * LeiRelative
@@ -5102,27 +5411,27 @@ export interface components {
              * City
              * @description Headquarters city from the LEI record.
              */
-            city?: string | null;
+            city: string | null;
             /**
              * Country Code
              * @description ISO 3166-1 alpha-2 country code.
              */
-            country_code?: string | null;
+            country_code: string | null;
             /**
              * Display Name
              * @description Best human-readable name to use in UIs.
              */
-            display_name?: string | null;
+            display_name: string | null;
             /**
              * Eu Id
              * @description firmendata company identifier when the entity is known to firmendata.
              */
-            eu_id?: string | null;
+            eu_id: string | null;
             /**
              * Legal Name
              * @description Full legal name from the LEI record.
              */
-            legal_name?: string | null;
+            legal_name: string | null;
             /**
              * Lei Code
              * @description Legal Entity Identifier (ISO 17442).
@@ -5139,18 +5448,18 @@ export interface components {
              * Register Court
              * @description Name of the registering court (Registergericht).
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Register entry number (digits only). Combine with `register_type` for a full reference.
              * @example 12345
              */
-            register_number?: number | null;
+            register_number: number | null;
             /**
              * Register Type
              * @description Register type code (e.g. `HRB`, `HRA`, `GnR`, `PR`, `VR`).
              */
-            register_type?: string | null;
+            register_type: string | null;
             /**
              * Relationship
              * @description Relationship type (e.g. `direct_parent`, `direct_child`).
@@ -5165,19 +5474,19 @@ export interface components {
          */
         LimitedPartner: {
             /** @description Registered liability contribution (Hafteinlage). */
-            contribution?: components["schemas"]["Money"] | null;
+            contribution: components["schemas"]["Money"] | null;
             /**
              * Entry Date
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `limited_partner`.
@@ -5186,14 +5495,14 @@ export interface components {
              */
             object: "limited_partner";
             /** @description Organisation, when applicable. */
-            organization?: components["schemas"]["OrganizationRef"] | null;
+            organization: components["schemas"]["OrganizationRef"] | null;
             /** @description Natural person, when applicable. */
-            person?: components["schemas"]["Person"] | null;
+            person: components["schemas"]["Person"] | null;
             /**
              * Share Percent
              * @description Share of all registered contributions, in percent.
              */
-            share_percent?: number | null;
+            share_percent: number | null;
         };
         /**
          * LocalizedText
@@ -5204,12 +5513,12 @@ export interface components {
              * De
              * @description German rendering of the text, if available.
              */
-            de?: string | null;
+            de: string | null;
             /**
              * En
              * @description English rendering of the text, if available.
              */
-            en?: string | null;
+            en: string | null;
             /**
              * Object
              * @description Discriminator. Always `localized_text`.
@@ -5234,44 +5543,44 @@ export interface components {
          */
         LvRegisterBlock: {
             /** @description The registered (else paid-up) capital in the currency filed; early entries may state Latvian lats (`LVL`). */
-            capital?: components["schemas"]["Money"] | null;
+            capital: components["schemas"]["Money"] | null;
             /**
              * Closure
              * @description How a deleted company ended: `liquidated` or `reorganised` (merged or divided); `null` when not stated or not deleted.
              */
-            closure?: ("liquidated" | "reorganised") | null;
+            closure: ("liquidated" | "reorganised") | null;
             /**
              * Data As Of
              * @description Date of the register data these facts were read from.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Former Names
              * @description Earlier names of the company.
              */
-            former_names?: string[];
+            former_names: string[];
             /**
              * Latest Quarter Employees
              * @description Average number of employees in the most recent tax quarter that states one.
              */
-            latest_quarter_employees?: number | null;
+            latest_quarter_employees: number | null;
             /**
              * Latest Quarter Employees As Of
              * @description Last day of the tax quarter `latest_quarter_employees` refers to.
              */
-            latest_quarter_employees_as_of?: string | null;
+            latest_quarter_employees_as_of: string | null;
             /**
              * Legal Form
              * @description The legal form as the register names it (Latvian).
              * @example Sabiedrība ar ierobežotu atbildību
              */
-            legal_form?: string | null;
+            legal_form: string | null;
             /**
              * Legal Form Code
              * @description The register's code of the legal form.
              * @example SIA
              */
-            legal_form_code?: string | null;
+            legal_form_code: string | null;
             /**
              * Object
              * @description Discriminator. Always `lv_register`.
@@ -5283,7 +5592,7 @@ export interface components {
              * Registered On
              * @description Date of registration.
              */
-            registered_on?: string | null;
+            registered_on: string | null;
             /**
              * Registration Number
              * @description The registration number: eleven digits, or nine for an early entry.
@@ -5295,7 +5604,7 @@ export interface components {
              * @description The SEPA creditor identifier the register assigns.
              * @example LV61ZZZ40003032949
              */
-            sepa_id?: string | null;
+            sepa_id: string | null;
             /**
              * Status
              * @description The register status: `active`, `inactive` (economic activity suspended), `in_liquidation`, `insolvent`, `dissolved` or `deleted` (removed from the register).
@@ -5307,22 +5616,22 @@ export interface components {
              * Status Since
              * @description Date the status took effect: the deletion date, else the latest status event; `null` for an active company.
              */
-            status_since?: string | null;
+            status_since: string | null;
             /**
              * Tax Rating
              * @description Taxpayer rating set by the Latvian tax authority: `A` good compliance with tax obligations, `B` compliance needs improvement, `C` compliance violations, `N` inactive taxpayer, `J` newly registered taxpayer.
              */
-            tax_rating?: ("A" | "B" | "C" | "N" | "J") | null;
+            tax_rating: ("A" | "B" | "C" | "N" | "J") | null;
             /**
              * Tax Rating As Of
              * @description Date the tax authority set the taxpayer rating.
              */
-            tax_rating_as_of?: string | null;
+            tax_rating_as_of: string | null;
             /**
              * Terminated On
              * @description Date of removal from the register.
              */
-            terminated_on?: string | null;
+            terminated_on: string | null;
         };
         /**
          * Member
@@ -5337,19 +5646,19 @@ export interface components {
              */
             object: "member";
             /** @description Organisation, when applicable. */
-            organization?: components["schemas"]["OrganizationRef"] | null;
+            organization: components["schemas"]["OrganizationRef"] | null;
             /** @description Natural person, when applicable. */
-            person?: components["schemas"]["Person"] | null;
+            person: components["schemas"]["Person"] | null;
             /**
              * Role
              * @description Role label as filed.
              */
-            role?: string | null;
+            role: string | null;
             /**
              * Role Code
              * @description Stable machine-readable role code.
              */
-            role_code?: string | null;
+            role_code: string | null;
         };
         /**
          * Membership
@@ -5370,7 +5679,7 @@ export interface components {
              * @description Numeric amount in `currency` units. `null` when not reported.
              * @example 1250000
              */
-            amount?: number | null;
+            amount: number | null;
             /**
              * Currency
              * @description ISO 4217 currency code. Defaults to EUR.
@@ -5395,13 +5704,13 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Name
              * @description Company name (Firma) as registered by this entry.
@@ -5433,35 +5742,35 @@ export interface components {
              * Bankrupt Since
              * @description Date of the bankruptcy; `null` unless `bankrupt`.
              */
-            bankrupt_since?: string | null;
+            bankrupt_since: string | null;
             /** @description The registered share capital, in the currency filed. */
-            capital?: components["schemas"]["Money"] | null;
+            capital: components["schemas"]["Money"] | null;
             /**
              * Data As Of
              * @description Date of the register data these facts were read from.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Deleted On
              * @description Date the unit was deleted; `null` while registered.
              */
-            deleted_on?: string | null;
+            deleted_on: string | null;
             /**
              * Employees
              * @description The register's headcount. The register publishes it from five employees up only.
              * @example 42
              */
-            employees?: number | null;
+            employees: number | null;
             /**
              * Employees Registered
              * @description Whether the unit registered employees: `true` with `employees` `null` means fewer than five.
              */
-            employees_registered?: boolean | null;
+            employees_registered: boolean | null;
             /**
              * Founded On
              * @description Date the company was founded, as the register states it.
              */
-            founded_on?: string | null;
+            founded_on: string | null;
             /**
              * In Compulsory Dissolution
              * @description The company is under compulsory liquidation or dissolution ordered by a court.
@@ -5472,7 +5781,7 @@ export interface components {
              * In Compulsory Dissolution Since
              * @description Date of the compulsory dissolution; `null` unless `in_compulsory_dissolution`.
              */
-            in_compulsory_dissolution_since?: string | null;
+            in_compulsory_dissolution_since: string | null;
             /**
              * In Liquidation
              * @description The company is being wound up (voluntary liquidation).
@@ -5483,19 +5792,19 @@ export interface components {
              * In Liquidation Since
              * @description Date of the liquidation; `null` unless `in_liquidation`.
              */
-            in_liquidation_since?: string | null;
+            in_liquidation_since: string | null;
             /**
              * Last Accounts Year
              * @description The newest year whose annual accounts the register lists as filed.
              * @example 2025
              */
-            last_accounts_year?: number | null;
+            last_accounts_year: number | null;
             /**
              * Legal Form
              * @description The legal form as the register names it (Norwegian).
              * @example Allmennaksjeselskap
              */
-            legal_form?: string | null;
+            legal_form: string | null;
             /**
              * Legal Form Code
              * @description The register's code of the legal form.
@@ -5507,12 +5816,12 @@ export interface components {
              * @description The legal form in English.
              * @example Public limited company
              */
-            legal_form_en?: string | null;
+            legal_form_en: string | null;
             /**
              * Memberships
              * @description The registers the unit is currently entered in, with their dates.
              */
-            memberships?: components["schemas"]["NoRegisterMembership"][];
+            memberships: components["schemas"]["NoRegisterMembership"][];
             /**
              * Object
              * @description Discriminator. Always `no_register`.
@@ -5530,7 +5839,7 @@ export interface components {
              * Registered On
              * @description Date the unit was entered in the register.
              */
-            registered_on?: string | null;
+            registered_on: string | null;
         };
         /**
          * NoRegisterMembership
@@ -5554,7 +5863,7 @@ export interface components {
              * Since
              * @description Date the unit was entered in it; `null` when not stated.
              */
-            since?: string | null;
+            since: string | null;
         };
         /**
          * NotificationCadence
@@ -5603,12 +5912,12 @@ export interface components {
              * Company Names
              * @description Names of the companies the conduct related to, as the register lists them (empty for sanctions).
              */
-            company_names?: string[];
+            company_names: string[];
             /**
              * End Date
              * @description Last day of the disqualification; `null` when it has no end date (sanctions).
              */
-            end_date?: string | null;
+            end_date: string | null;
             /**
              * Object
              * @description Discriminator. Always `officer_disqualification`.
@@ -5622,17 +5931,17 @@ export interface components {
              * @example CDDA 1986 S7
              * @example SAMLA 2018 S3A
              */
-            section?: string | null;
+            section: string | null;
             /**
              * Start Date
              * @description First day of the disqualification.
              */
-            start_date?: string | null;
+            start_date: string | null;
             /**
              * Type
              * @description `order` (a court disqualification order), `undertaking` (a disqualification undertaking accepted by the Secretary of State) or `sanction` (a director disqualification sanction under the Sanctions and Anti-Money Laundering Act 2018).
              */
-            type?: ("order" | "undertaking" | "sanction") | null;
+            type: ("order" | "undertaking" | "sanction") | null;
         };
         /**
          * OrganizationRef
@@ -5643,7 +5952,7 @@ export interface components {
              * Country Code
              * @description ISO 3166-1 alpha-2 country code of the organisation, when known.
              */
-            country_code?: string | null;
+            country_code: string | null;
             /**
              * Display Name
              * @description Best human-readable name to use in UIs.
@@ -5653,7 +5962,7 @@ export interface components {
              * Eu Id
              * @description firmendata company identifier when the organisation is known to firmendata, otherwise `null`.
              */
-            eu_id?: string | null;
+            eu_id: string | null;
             /**
              * Legal Name
              * @description Full legal name as filed.
@@ -5663,7 +5972,7 @@ export interface components {
              * Lei Code
              * @description Legal Entity Identifier (ISO 17442), when assigned.
              */
-            lei_code?: string | null;
+            lei_code: string | null;
             /**
              * Object
              * @description Discriminator. Always `organization_ref`.
@@ -5675,23 +5984,23 @@ export interface components {
              * Register Court
              * @description Name of the registering court (Registergericht).
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Register entry number (digits only). Combine with `register_type` for a full reference.
              * @example 12345
              */
-            register_number?: number | null;
+            register_number: number | null;
             /**
              * Register Type
              * @description Register type code (e.g. `HRB`, `HRA`, `GnR`, `PR`, `VR`).
              */
-            register_type?: string | null;
+            register_type: string | null;
             /**
              * Registered Seat
              * @description Registered seat city, when known.
              */
-            registered_seat?: string | null;
+            registered_seat: string | null;
         };
         /**
          * PaginationInfo
@@ -5708,7 +6017,7 @@ export interface components {
              * Next Cursor
              * @description Opaque cursor to fetch the next page. `null` on the last page.
              */
-            next_cursor?: string | null;
+            next_cursor: string | null;
             /**
              * Object
              * @description Discriminator. Always `pagination`.
@@ -5720,12 +6029,12 @@ export interface components {
              * Previous Cursor
              * @description Opaque cursor to fetch the previous page. `null` on the first page.
              */
-            previous_cursor?: string | null;
+            previous_cursor: string | null;
             /**
              * Total Approx
              * @description Approximate total result count. Capped at 10,000 for `/companies/search`; exact for the lists endpoints; `null` for the subscription listings, which do not count, and `null` when the count could not be computed in time.
              */
-            total_approx?: number | null;
+            total_approx: number | null;
             /**
              * Total Is Capped
              * @description `true` when `total_approx` was clamped to the cap. Narrow your query for an exact count.
@@ -5746,12 +6055,12 @@ export interface components {
              * Average Days To Pay
              * @description Average number of days taken to pay invoices in the reporting period.
              */
-            average_days_to_pay?: number | null;
+            average_days_to_pay: number | null;
             /**
              * E Invoicing Offered
              * @description Whether e-invoicing is offered to suppliers.
              */
-            e_invoicing_offered?: boolean | null;
+            e_invoicing_offered: boolean | null;
             /**
              * Filing Date
              * Format: date
@@ -5762,12 +6071,12 @@ export interface components {
              * Longest Standard Payment Period Days
              * @description Longest standard payment period in days, when a range is stated.
              */
-            longest_standard_payment_period_days?: number | null;
+            longest_standard_payment_period_days: number | null;
             /**
              * Maximum Contractual Payment Period Days
              * @description Maximum contractual payment period in days.
              */
-            maximum_contractual_payment_period_days?: number | null;
+            maximum_contractual_payment_period_days: number | null;
             /**
              * Object
              * @description Discriminator. Always `payment_practice_report`.
@@ -5779,7 +6088,7 @@ export interface components {
              * Participates In Payment Codes
              * @description Payment code(s) the company participates in (e.g. Prompt Payment Code), `null` when the company does not participate.
              */
-            participates_in_payment_codes?: string | null;
+            participates_in_payment_codes: string | null;
             /**
              * Payments Made
              * @description Whether the company made payments under qualifying contracts in the period.
@@ -5789,27 +6098,27 @@ export interface components {
              * Pct Not Paid Due To Dispute
              * @description Share of invoices not paid within agreed terms due to dispute (percent, 0–100).
              */
-            pct_not_paid_due_to_dispute?: number | null;
+            pct_not_paid_due_to_dispute: number | null;
             /**
              * Pct Not Paid Within Terms
              * @description Share of invoices not paid within agreed payment terms (percent, 0–100).
              */
-            pct_not_paid_within_terms?: number | null;
+            pct_not_paid_within_terms: number | null;
             /**
              * Pct Paid 31 To 60 Days
              * @description Share of invoices paid between 31 and 60 days (percent, 0–100).
              */
-            pct_paid_31_to_60_days?: number | null;
+            pct_paid_31_to_60_days: number | null;
             /**
              * Pct Paid Over 60 Days
              * @description Share of invoices paid later than 60 days (percent, 0–100).
              */
-            pct_paid_over_60_days?: number | null;
+            pct_paid_over_60_days: number | null;
             /**
              * Pct Paid Within 30 Days
              * @description Share of invoices paid within 30 days (percent, 0–100).
              */
-            pct_paid_within_30_days?: number | null;
+            pct_paid_within_30_days: number | null;
             /**
              * Period End
              * Format: date
@@ -5842,17 +6151,17 @@ export interface components {
              * Shortest Standard Payment Period Days
              * @description Shortest (or only) standard payment period in days.
              */
-            shortest_standard_payment_period_days?: number | null;
+            shortest_standard_payment_period_days: number | null;
             /**
              * Standard Payment Terms
              * @description Narrative summary of the company's standard payment terms as filed.
              */
-            standard_payment_terms?: string | null;
+            standard_payment_terms: string | null;
             /**
              * Supply Chain Finance Offered
              * @description Whether supply-chain finance is offered to suppliers.
              */
-            supply_chain_finance_offered?: boolean | null;
+            supply_chain_finance_offered: boolean | null;
         };
         /**
          * PaymentPracticesBlock
@@ -5873,7 +6182,7 @@ export interface components {
              * Data As Of
              * @description Date the payment practices export was last refreshed.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /** @description Most recent published payment practices report (by reporting period end). */
             latest: components["schemas"]["PaymentPracticeReport"];
             /**
@@ -5892,7 +6201,7 @@ export interface components {
              * Reports
              * @description All published payment practices reports for this company, newest reporting period first.
              */
-            reports?: components["schemas"]["PaymentPracticeReport"][];
+            reports: components["schemas"]["PaymentPracticeReport"][];
             /**
              * Source Url
              * @description Link to the company's published reports listing on GOV.UK.
@@ -5909,37 +6218,37 @@ export interface components {
              * Age
              * @description Approximate current age in years, derived from the available birth date or year.
              */
-            age?: number | null;
+            age: number | null;
             /**
              * Birth Month
              * @description Month of birth (1–12), when reported.
              */
-            birth_month?: number | null;
+            birth_month: number | null;
             /**
              * Birth Year
              * @description Year of birth, when reported.
              */
-            birth_year?: number | null;
+            birth_year: number | null;
             /**
              * City
              * @description Town of the person's address as filed (for UK officers the town of the service address; never the street).
              */
-            city?: string | null;
+            city: string | null;
             /**
              * Date Of Birth
              * @description Full date of birth, when reported by the register. Null when only the year or month and year are known; see `birth_year` and `birth_month`.
              */
-            date_of_birth?: string | null;
+            date_of_birth: string | null;
             /**
              * Display Name
              * @description UK and Spanish officers only: the name in reading order and readable case (Companies House `MCDONALD`, `RONALD JAMES` → `Ronald James McDonald`; BORME `GARCIA LOPEZ JUAN` → `Juan Garcia Lopez`). `first_name`, `last_name` and `full_name` keep the register spelling. Null for other countries.
              */
-            display_name?: string | null;
+            display_name: string | null;
             /**
              * First Name
              * @description Given name.
              */
-            first_name?: string | null;
+            first_name: string | null;
             /**
              * Full Name
              * @description Pre-composed display name.
@@ -5949,12 +6258,12 @@ export interface components {
              * Last Name
              * @description Family name.
              */
-            last_name?: string | null;
+            last_name: string | null;
             /**
              * Middle Name
              * @description Middle name(s), if filed.
              */
-            middle_name?: string | null;
+            middle_name: string | null;
             /**
              * Object
              * @description Discriminator. Always `person`.
@@ -5966,12 +6275,12 @@ export interface components {
              * Title
              * @description Honorific or academic title before the name (e.g. `Dr.`).
              */
-            title?: string | null;
+            title: string | null;
             /**
              * Title After
              * @description Academic title after the name (Austrian post-nominal degrees, e.g. `MBA`, `MSc`).
              */
-            title_after?: string | null;
+            title_after: string | null;
         };
         /**
          * Phone
@@ -5982,7 +6291,7 @@ export interface components {
              * Display
              * @description Number formatted for display.
              */
-            display?: string | null;
+            display: string | null;
             /**
              * Kind
              * @description Whether the number is a phone or fax.
@@ -6012,13 +6321,13 @@ export interface components {
              * @description The locality of the branch's seat.
              * @example Krosno
              */
-            locality?: string | null;
+            locality: string | null;
             /**
              * Name
              * @description The branch's name, cased for display. `null` when the name would name a person.
              * @example Podkarpacki Bank Spółdzielczy Oddział w Krośnie
              */
-            name?: string | null;
+            name: string | null;
             /**
              * Object
              * @description Discriminator. Always `pl_branch`.
@@ -6031,7 +6340,7 @@ export interface components {
              * @description The voivodeship of the branch's seat.
              * @example Podkarpackie
              */
-            voivodeship?: string | null;
+            voivodeship: string | null;
         };
         /**
          * PlFiling
@@ -6042,7 +6351,7 @@ export interface components {
              * Filed On
              * @description The day the document was filed. Stated by the register for annual statements only.
              */
-            filed_on?: string | null;
+            filed_on: string | null;
             /**
              * Kind
              * @description The document: `annual_statement` (financial statements), `approval_resolution` (resolution approving them), `auditor_report`, `activity_report` (management report), `no_obligation` (notice that no audit or report is due), `public_payments_report` (report on payments to public authorities), their `group_*` counterparts for group accounts, or `other`.
@@ -6061,12 +6370,12 @@ export interface components {
              * Period From
              * @description Start of the period the document covers.
              */
-            period_from?: string | null;
+            period_from: string | null;
             /**
              * Period To
              * @description End of the period the document covers.
              */
-            period_to?: string | null;
+            period_to: string | null;
         };
         /**
          * PlPkdCode
@@ -6084,7 +6393,7 @@ export interface components {
              * @description The register's description of the code (Polish, upper case as printed). `null` when the register states none or the text is not plain activity wording.
              * @example DZIAŁALNOŚĆ ZWIĄZANA Z OPROGRAMOWANIEM
              */
-            description?: string | null;
+            description: string | null;
             /**
              * Is Main
              * @description `true` for the main activity (przeważająca działalność).
@@ -6102,7 +6411,7 @@ export interface components {
              * @description The PKD edition the code is read in: `pkd2004` (PKD 2004, NACE Rev. 1.1), `pkd2007` (PKD 2007, NACE Rev. 2) or `pkd2025` (PKD 2025, NACE Rev. 2.1); `null` for a code entered during the 2008–2009 changeover whose edition the register does not settle.
              * @example pkd2007
              */
-            version?: ("pkd2004" | "pkd2007" | "pkd2025") | null;
+            version: ("pkd2004" | "pkd2007" | "pkd2025") | null;
         };
         /**
          * PlRegisterBlock
@@ -6119,29 +6428,29 @@ export interface components {
              * Branches
              * @description The current branches inside Poland, by locality.
              */
-            branches?: components["schemas"]["PlBranch"][];
+            branches: components["schemas"]["PlBranch"][];
             /**
              * Data As Of
              * @description Date of the entity's latest KRS entry.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Filings
              * @description Filed documents the register mentions, newest period first (at most 100); corrected ones left out.
              */
-            filings?: components["schemas"]["PlFiling"][];
+            filings: components["schemas"]["PlFiling"][];
             /**
              * Krs Number
              * @description The ten-digit KRS number.
              * @example 0000019193
              */
-            krs_number?: string | null;
+            krs_number: string | null;
             /**
              * Nip
              * @description The tax identification number NIP (10 digits).
              * @example 5260250995
              */
-            nip?: string | null;
+            nip: string | null;
             /**
              * Object
              * @description Discriminator. Always `pl_register`.
@@ -6153,53 +6462,53 @@ export interface components {
              * Pkd Codes
              * @description The current PKD activity codes, main activity first, then by code.
              */
-            pkd_codes?: components["schemas"]["PlPkdCode"][];
+            pkd_codes: components["schemas"]["PlPkdCode"][];
             /**
              * Previous Register
              * @description The register the entity was entered in before the KRS (before 2001).
              * @example REJESTR HANDLOWY
              */
-            previous_register?: string | null;
+            previous_register: string | null;
             /**
              * Previous Register No
              * @description The entity's number in `previous_register`.
              * @example RHB 1234
              */
-            previous_register_no?: string | null;
+            previous_register_no: string | null;
             /**
              * Register
              * @description The KRS register the entity is entered in: `P` (register of entrepreneurs) or `S` (register of associations, foundations and other organisations).
              * @example P
              */
-            register?: ("P" | "S") | null;
+            register: ("P" | "S") | null;
             /**
              * Registered On
              * @description Date of the entity's first KRS entry.
              */
-            registered_on?: string | null;
+            registered_on: string | null;
             /**
              * Regon
              * @description The statistical number REGON (9 or 14 digits).
              * @example 012345678
              */
-            regon?: string | null;
+            regon: string | null;
             /**
              * Representation
              * @description How the company is represented (sposób reprezentacji), as the register states it; with several bodies, one line each, prefixed with the body. `null` when the register states none or the text names a person.
              */
-            representation?: string | null;
+            representation: string | null;
             /**
              * Representation Organ
              * @description The body the representation rule belongs to (nazwa organu, e.g. `ZARZĄD`) when the rules belong to one body; `null` with several bodies (`representation` then prefixes each line with its body) or when the register states none.
              * @example ZARZĄD
              */
-            representation_organ?: string | null;
+            representation_organ: string | null;
             /**
              * Website
              * @description The website the register lists.
              * @example www.example.pl
              */
-            website?: string | null;
+            website: string | null;
         };
         /**
          * PotentialBeneficialOwner
@@ -6246,7 +6555,7 @@ export interface components {
              * Eu Id
              * @description firmendata identifier of the previous register entry, when it can be fetched from this API; `null` otherwise.
              */
-            eu_id?: string | null;
+            eu_id: string | null;
             /**
              * Kind
              * @description `seat_move`: the company moved its registered seat into another court's district and got a new register entry; `court_change`: the register entry was transferred to another court without a stated seat move; `formwechsel`: the company continued under another legal form; `merger_continuity`: the company continued as the absorbing entity in a merger.
@@ -6257,54 +6566,60 @@ export interface components {
              * Name
              * @description Name of the predecessor recorded in the register.
              */
-            name?: string | null;
+            name: string | null;
             /**
              * Original First Register Entry At
              * @description First register entry of the earliest predecessor we could trace (up to five earlier entries). `first_register_entry_at` stays the date of the current entry.
              */
-            original_first_register_entry_at?: string | null;
+            original_first_register_entry_at: string | null;
             /**
              * Original Founded At
              * @description Founding date of the earliest predecessor we could trace; the company's search founding date uses it.
              */
-            original_founded_at?: string | null;
+            original_founded_at: string | null;
             /**
              * Register Court
              * @description Court that kept the previous register entry.
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Number of the previous entry (digits only).
              */
-            register_number?: number | null;
+            register_number: number | null;
             /**
              * Register Type
              * @description Register type of the previous entry (e.g. `HRB`).
              */
-            register_type?: string | null;
+            register_type: string | null;
             /**
              * Registered Seat
              * @description Registered seat before the move, when the register states it.
              */
-            registered_seat?: string | null;
+            registered_seat: string | null;
             /**
              * Resolution Date
              * @description Date of the resolution that decided the move, when the register states it.
              */
-            resolution_date?: string | null;
+            resolution_date: string | null;
         };
         /**
          * Problem
-         * @description RFC 7807 problem details object.
+         * @description An error. RFC 7807 problem details: `type` names the problem and links to its explanation, `detail` says what happened in this case. The **Errors** section of the overview lists every type.
          */
         Problem: {
+            /** @description On a 422 for unknown query parameters: every query parameter this endpoint accepts, sorted. */
+            allowed?: string[];
+            /** @description Your credit balance when the call was refused (402 only; absent when it could not be read). */
+            balance?: number;
             /** @description Candidate companies when an incomplete German id is ambiguous (409). */
             candidates?: {
                 eu_id: string;
                 is_deleted: boolean;
                 name: string;
             }[];
+            /** @description Credits the refused call would have cost (402 only). */
+            cost?: number;
             /** @description Human-readable explanation specific to this occurrence. */
             detail?: string | null;
             /** @description Parameter-level validation failures (only on 422 responses). */
@@ -6314,6 +6629,8 @@ export interface components {
                 /** @description Name of the offending parameter (dotted for a nested body field). */
                 param: string;
             }[] | null;
+            /** @description The subscription that already covers this company, type and transport (409 on create only). */
+            existing_subscription_id?: string;
             /** @description URI reference identifying the specific occurrence (typically the request path). */
             instance?: string | null;
             /** @description Same as `detail`; provided for HTTP clients that read a `message` field. */
@@ -6332,7 +6649,7 @@ export interface components {
             title: string;
             /**
              * Format: uri
-             * @description URI identifying the problem type.
+             * @description URI identifying the problem type; open it for what it means and what to do. Branch on this value, not on `title` or `detail`.
              * @example https://api.firmendata.com/problems/validation-error
              */
             type: string;
@@ -6388,13 +6705,13 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `purpose_entry`.
@@ -6412,12 +6729,12 @@ export interface components {
          * Rechtsform
          * @enum {string}
          */
-        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)" | "Spółka z ograniczoną odpowiedzialnością" | "Spółka akcyjna" | "Prosta spółka akcyjna" | "Spółka komandytowa" | "Spółka komandytowo-akcyjna" | "Spółka jawna" | "Spółka partnerska" | "Spółka europejska" | "Spółdzielnia" | "Przedsiębiorstwo państwowe" | "Oddział przedsiębiorcy zagranicznego" | "Oddział zagr. zakładu ubezpieczeń" | "Oddział zagr. zakładu reasekuracji" | "Towarzystwo ubezpieczeń wzajemnych" | "Towarzystwo reasekuracji wzajemnej" | "Instytut badawczy" | "Europejskie zgrupowanie (EZIG)" | "Fundacja" | "Stowarzyszenie" | "Związek stowarzyszeń" | "Związek zawodowy" | "Organizacja pracodawców" | "Izba gospodarcza" | "Cech lub izba rzemieślnicza" | "Samorząd gospodarczy" | "Samorząd zawodowy" | "Stowarzyszenie kultury fizycznej" | "Klub sportowy" | "Związek sportowy" | "Samodzielny publiczny ZOZ" | "Kółko rolnicze" | "Organizacja rolników" | "Inna forma (PL)" | "Společnost s ručením omezeným" | "Akciová společnost" | "Veřejná obchodní společnost" | "Komanditní společnost" | "Evropská společnost" | "Družstvo" | "Evropská družstevní společnost" | "Evropské hospodářské zájmové sdružení" | "Odštěpný závod zahr. právnické osoby" | "Odštěpný závod" | "Státní podnik" | "Národní podnik" | "Společný podnik" | "Příspěvková organizace" | "Zdravotní pojišťovna" | "Komoditní burza" | "Garanční fond obchodníků s CP" | "Státní fond ze zákona" | "Správa železnic, státní organizace" | "Česká tisková kancelář" | "Právnická osoba zřízená zvl. zákonem" | "Obec" | "Samostatná drobná provozovna" | "Podnik sdružení" | "Podnik politické strany" | "Spolek" | "Pobočný spolek" | "Zahraniční pobočný spolek" | "Občanské sdružení" | "Společenství vlastníků jednotek" | "Nadace" | "Nadační fond" | "Organizační složka zahr. nadace" | "Org. složka zahr. nadačního fondu" | "Ústav" | "Obecně prospěšná společnost" | "Svěřenský fond" | "Zahraniční svěřenský fond" | "Odborová organizace" | "Mezinárodní odborová organizace" | "Pobočná odborová organizace" | "Organizace zaměstnavatelů" | "Komora (hospodářská, agrární)" | "Zájmové sdružení právnických osob" | "Zájmové sdružení PO (zapsané v OR)" | "Zájmové sdružení" | "Mezinárodní nevládní organizace" | "Org. jednotka mez. nevládní organizace" | "Zvláštní org. pro zastoupení zájmů ČR" | "Jiná forma (CZ)" | "SCE (BE)" | "OFP (BE)" | "CVOA / SCRI (BE)" | "CVBA / SCRL (BE)" | "VOF / SNC (BE)" | "Comm.V / SCS (BE)" | "Comm.VA / SCA (BE)" | "NV / SA (BE)" | "BVBA / SPRL (BE)" | "VZW / ASBL (BE)" | "Ziekenfonds / Mutualité (BE)" | "B. Ver. / UP (BE)" | "OVV / AAM (BE)" | "IWO BR / OSI DB (BE)" | "Foreign private association (BE)" | "LV / S. Agr. (BE)" | "PS / FP (BE)" | "SE (BE)" | "IZW / ISBL (BE)" | "SON / FUP (BE)" | "Foreign entity (BE)" | "Other private legal person (BE)" | "ESV / GIE (BE)" | "EESV / GEIE (BE)" | "VME / ACP (BE)" | "CVOA CD / SCRI CP (BE)" | "CVBA PR / SCRL DPU (BE)" | "NV PR / SA DPU (BE)" | "VZW PR / ASBL DPU (BE)" | "OVV PR / SAM DPU (BE)" | "Public institution (BE)" | "IVZW / AISBL (BE)" | "Pawnshop (BE)" | "Polders and water boards (BE)" | "Other legal form (BE)" | "Foreign public body (BE)" | "Company in formation (BE)" | "BV CVOA / SC SCRI (BE)" | "BV CVBA / SC SCRL (BE)" | "BV VOF / SC SNC (BE)" | "BV GCV / SC SCS (BE)" | "BV CVA / SC SCA (BE)" | "BV NV / SC SA (BE)" | "BV BVBA / SC SPRL (BE)" | "European political party (BE)" | "European political foundation (BE)" | "Federal public service (BE)" | "Federal public planning service (BE)" | "Other federal services (BE)" | "Flemish authorities (BE)" | "Walloon region authorities (BE)" | "IVZW PR / AISBL DPU (BE)" | "Brussels-Capital region authorities (BE)" | "French community authorities (BE)" | "German-speaking Community (BE)" | "Provincial authorities (BE)" | "Registered via the ONSSAPL (BE)" | "Cities and municipalities (BE)" | "Pubic social action centre (BE)" | "Local police (BE)" | "Intercommunal (BE)" | "Project association (BE)" | "Service provider association (BE)" | "Representative association (BE)" | "Autonomous municipal company (BE)" | "Autonomous provincial company (BE)" | "CPAS / OCMW Association (BE)" | "Prezone (BE)" | "Hulpverleningszone (BE)" | "CVOA SO / SCRI FS (BE)" | "CVBA SO / SCRL FS (BE)" | "VOF SO / SNC FS (BE)" | "GCW SO / SCS FS (BE)" | "CVA SO / SCA FS (BE)" | "NV SO / SA FS (BE)" | "BVBA SO / SPRL FS (BE)" | "ESV SO / GIE FS (BE)" | "BV / SRL (BE)" | "CommV / SComm (BE)" | "BV PR / SRL DPU (BE)" | "CommV PR / ScommDPU (BE)" | "Other social-purpose public body (BE)" | "Maatschap / SDC (BE)" | "CV / SC (BE)" | "CV PR / SC DPU (BE)" | "Entity without legal personality (BE)" | "Sabiedrība ar ierobežotu atbildību" | "Akciju sabiedrība" | "Eiropas komercsabiedrība" | "Pilnsabiedrība" | "Komandītsabiedrība" | "Kooperatīvā sabiedrība" | "Kooperatīvo biedrību savienība" | "Kooperatīvo biedrību uzņēmums" | "Kooperatīvo biedrību savienības uzņēmums" | "Ārvalsts komersanta filiāle" | "Filiāle" | "Ārvalsts komersanta pārstāvniecība" | "Ārvalsts organizācijas pārstāvniecība" | "Eiropas ekonomisko interešu grupa" | "Biedrība" | "Nodibinājums" | "Arodbiedrība" | "Arodbiedrības patstāvīgā vienība" | "Arodbiedrību apvienība" | "Draudze" | "Baznīca" | "Katoļu baznīcas publisko tiesību persona" | "Diecēze" | "Klosteris" | "Misija" | "Iestāde" | "Nodaļa" | "Savienība" | "Reliģiskas organizācijas uzņēmums" | "Politiskā partija" | "Politisko partiju apvienība" | "Politiska organizācija (partija)" | "Šķīrējtiesa" | "Valsts uzņēmums" | "Pašvaldības uzņēmums" | "Paju sabiedrība" | "Līgumsabiedrība ar pilnu atbildību" | "Sabiedrība ar papildu atbildību" | "Uzņēmējsabiedrības uzņēmums" | "Sabiedriskās organizācijas uzņēmums" | "Sabiedriskā organizācija" | "Vēsturiska forma SPO" | "Vēsturiska forma ASF" | "Vēsturiska forma KOR" | "Vēsturiska forma SAA" | "Vēsturiska forma SPA" | "Vēsturiska forma PRO" | "Cita forma (LV)" | "Interessentskab" | "Kommanditselskab" | "Medarbejderinvesteringsselskab" | "Partrederi" | "Aktieselskab" | "Kommanditaktieselskab/Partnerselskab" | "Anpartsselskab" | "Iværksætterselskab" | "Fonde og andre selvejende institutioner" | "Trust" | "Erhvervsdrivende fond" | "Forening" | "Frivillig forening" | "Andelsselskab (-forening)" | "Andelsselskab med begrænset ansvar" | "Forening/selskab med begrænset ansvar" | "Selskab med begrænset ansvar" | "Forening med begrænset ansvar" | "Europæisk økonomisk firmagruppe" | "Filial af udenlandsk aktieselskab" | "Filial af udenlandsk anpartsselskab" | "Filial af udl. virksomhed m.b.a." | "SCE-selskab" | "Filial af udenlandsk SCE-selskab" | "Filial af anden udenlandsk virksomhed" | "Anden udenlandsk virksomhed" | "Fast forretningssted af EØFG" | "Statslig administrativ enhed" | "Selvstændig offentlig virksomhed" | "Amtskommune" | "Region" | "Primærkommune" | "Folkekirkelige institutioner" | "Enhed under oprettelse" | "Øvrige virksomhedsformer" | "Særlig finansiel virksomhed" | "SE-selskab" | "Filial af SE-selskab" | "Grønlandsk afdeling af udl. virksomhed" | "Anden form (DK)" | "Aksjeselskap" | "Allmennaksjeselskap" | "Europeisk selskap" | "Ansvarlig selskap med solidarisk ansvar" | "Ansvarlig selskap med delt ansvar" | "Kommandittselskap" | "Samvirkeforetak" | "Selskap med begrenset ansvar" | "Boligbyggelag" | "Borettslag" | "Gjensidig forsikringsselskap" | "Sparebank" | "Pensjonskasse" | "Verdipapirfond" | "Stiftelse" | "Forening/lag/innretning" | "Organisasjonsledd" | "Den norske kirke" | "Eierseksjonssameie" | "Tingsrettslig sameie" | "Annen juridisk person" | "Annet foretak ifølge særskilt lov" | "Europeisk økonomisk foretaksgruppe" | "Norskregistrert utenlandsk foretak" | "Utenlandsk enhet" | "Staten" | "Fylkeskommune" | "Kommune" | "Statsforetak" | "Kommunalt foretak" | "Fylkeskommunalt foretak" | "Interkommunalt selskap" | "Administrativ enhet - offentlig sektor";
+        Rechtsform: "GmbH" | "KG" | "e.K." | "eGbR" | "UG" | "GmbH & Co. KG" | "OHG" | "PartG" | "e.V." | "AG" | "eG" | "ausländische Rechtsform (HRB)" | "gGmbH" | "UG & Co. KG" | "ausländische Rechtsform" | "SE" | "sonstige juristische Person" | "EWIV" | "KGaA" | "Ltd. & Co. KG" | "sonstige juristische Person (HRA)" | "GmbH & Co. OHG" | "VVaG" | "SE & Co. KG" | "ausländische Rechtsform (HRA)" | "AG & Co. KG" | "ausländische Rechtsform (PR)" | "SCE" | "ausländische Rechtsform (GnR)" | "Stiftung & Co. KG" | "eG & Co. KG" | "Einzelunternehmen (CH)" | "Kollektivgesellschaft (CH)" | "Kommanditgesellschaft (CH)" | "Kommanditaktiengesellschaft (CH)" | "AG (CH)" | "GmbH (CH)" | "Genossenschaft (CH)" | "Verein (CH)" | "Stiftung (CH)" | "Zweigniederlassung ausl. Ges. (CH)" | "Besondere Rechtsform (CH)" | "KmGK (CH)" | "SICAV (CH)" | "SICAF (CH)" | "Institut des öffentlichen Rechts (CH)" | "Nichtkaufmännische Prokura (CH)" | "Gemeinderschaft (CH)" | "Zweigniederlassung (CH)" | "GmbH (AT)" | "AG (AT)" | "FlexCo (AT)" | "KG (AT)" | "OG (AT)" | "e.U. (AT)" | "Genossenschaft (AT)" | "Privatstiftung (AT)" | "Sparkasse (AT)" | "VVaG (AT)" | "SE (AT)" | "EWIV (AT)" | "Sonstiger Rechtsträger (AT)" | "OHG (AT, alt)" | "KEG (AT, alt)" | "OEG (AT, alt)" | "Einzelkaufmann (AT, alt)" | "Zweigniederlassung ausl. Ges. (AT)" | "Ltd (UK)" | "PLC (UK)" | "LLP (UK)" | "LP (UK)" | "Scottish partnership (UK)" | "CIC (UK)" | "Ltd by guarantee (UK)" | "Ltd by guarantee, name exempt (UK)" | "Ltd, name exempt (UK)" | "Unlimited company (UK)" | "Unlimited, no share capital (UK)" | "Old public company (UK)" | "CIO (UK)" | "SCIO (UK)" | "Registered society (UK)" | "Industrial and provident society (UK)" | "Royal charter company (UK)" | "ICVC (UK)" | "ICVC, securities (UK)" | "ICVC, warrant (UK)" | "ICVC, umbrella (UK)" | "United Kingdom Societas (UK)" | "SE (UK)" | "EEIG (UK)" | "EEIG establishment (UK)" | "UKEIG (UK)" | "Overseas entity (UK)" | "Overseas company (UK)" | "UK establishment (UK)" | "Northern Ireland company (UK)" | "Credit union, Northern Ireland (UK)" | "Protected cell company (UK)" | "Assurance company (UK)" | "Unregistered company (UK)" | "FE or sixth form college (UK)" | "Converted or closed (UK)" | "Other company type (UK)" | "Charitable trust (UK)" | "Unincorporated association (UK)" | "Educational endowment (UK)" | "Statutory corporation (UK)" | "Charity, other form (UK)" | "Private company limited by shares (IE)" | "DAC, limited by shares (IE)" | "DAC, limited by guarantee (IE)" | "CLG (IE)" | "PLC (IE)" | "Investment company (IE)" | "Private unlimited company (IE)" | "PUC (IE)" | "PULC (IE)" | "UCITS (IE)" | "External company (IE)" | "EEIG (IE)" | "SE (IE)" | "Inward migrating company (IE)" | "Sociedad Limitada" | "Sociedad Anónima" | "Sociedad Limitada Profesional" | "Sociedad Anónima Profesional" | "Sociedad Limitada Laboral" | "Sociedad Anónima Laboral" | "Sociedad Limitada Nueva Empresa" | "Sociedad Cooperativa" | "Sociedad Colectiva" | "Sociedad Comanditaria Simple" | "Sociedad Comanditaria por Acciones" | "Agrupación de Interés Económico" | "Sociedad Anónima Europea" | "Sociedad de Garantía Recíproca" | "Sucursal en España" | "Sociedad Agraria de Transformación" | "Sociedad Civil Profesional" | "Fondo de Pensiones" | "Unión Temporal de Empresas" | "Otra forma (ES)" | "Spółka z ograniczoną odpowiedzialnością" | "Spółka akcyjna" | "Prosta spółka akcyjna" | "Spółka komandytowa" | "Spółka komandytowo-akcyjna" | "Spółka jawna" | "Spółka partnerska" | "Spółka europejska" | "Spółdzielnia" | "Przedsiębiorstwo państwowe" | "Oddział przedsiębiorcy zagranicznego" | "Oddział zagr. zakładu ubezpieczeń" | "Oddział zagr. zakładu reasekuracji" | "Towarzystwo ubezpieczeń wzajemnych" | "Towarzystwo reasekuracji wzajemnej" | "Instytut badawczy" | "Europejskie zgrupowanie (EZIG)" | "Fundacja" | "Stowarzyszenie" | "Związek stowarzyszeń" | "Związek zawodowy" | "Organizacja pracodawców" | "Izba gospodarcza" | "Cech lub izba rzemieślnicza" | "Samorząd gospodarczy" | "Samorząd zawodowy" | "Stowarzyszenie kultury fizycznej" | "Klub sportowy" | "Związek sportowy" | "Samodzielny publiczny ZOZ" | "Kółko rolnicze" | "Organizacja rolników" | "Inna forma (PL)" | "Společnost s ručením omezeným" | "Akciová společnost" | "Veřejná obchodní společnost" | "Komanditní společnost" | "Evropská společnost" | "Družstvo" | "Evropská družstevní společnost" | "Evropské hospodářské zájmové sdružení" | "Odštěpný závod zahr. právnické osoby" | "Odštěpný závod" | "Státní podnik" | "Národní podnik" | "Společný podnik" | "Příspěvková organizace" | "Zdravotní pojišťovna" | "Komoditní burza" | "Garanční fond obchodníků s CP" | "Státní fond ze zákona" | "Správa železnic, státní organizace" | "Česká tisková kancelář" | "Právnická osoba zřízená zvl. zákonem" | "Obec" | "Samostatná drobná provozovna" | "Podnik sdružení" | "Podnik politické strany" | "Spolek" | "Pobočný spolek" | "Zahraniční pobočný spolek" | "Občanské sdružení" | "Společenství vlastníků jednotek" | "Nadace" | "Nadační fond" | "Organizační složka zahr. nadace" | "Org. složka zahr. nadačního fondu" | "Ústav" | "Obecně prospěšná společnost" | "Svěřenský fond" | "Zahraniční svěřenský fond" | "Odborová organizace" | "Mezinárodní odborová organizace" | "Pobočná odborová organizace" | "Organizace zaměstnavatelů" | "Komora (hospodářská, agrární)" | "Zájmové sdružení právnických osob" | "Zájmové sdružení PO (zapsané v OR)" | "Zájmové sdružení" | "Mezinárodní nevládní organizace" | "Org. jednotka mez. nevládní organizace" | "Zvláštní org. pro zastoupení zájmů ČR" | "Jiná forma (CZ)" | "SCE (BE)" | "OFP (BE)" | "CVOA / SCRI (BE)" | "CVBA / SCRL (BE)" | "VOF / SNC (BE)" | "Comm.V / SCS (BE)" | "Comm.VA / SCA (BE)" | "NV / SA (BE)" | "BVBA / SPRL (BE)" | "VZW / ASBL (BE)" | "Ziekenfonds / Mutualité (BE)" | "B. Ver. / UP (BE)" | "OVV / AAM (BE)" | "IWO BR / OSI DB (BE)" | "Foreign private association (BE)" | "LV / S. Agr. (BE)" | "PS / FP (BE)" | "SE (BE)" | "IZW / ISBL (BE)" | "SON / FUP (BE)" | "Foreign entity (BE)" | "Other private legal person (BE)" | "ESV / GIE (BE)" | "EESV / GEIE (BE)" | "VME / ACP (BE)" | "CVOA CD / SCRI CP (BE)" | "CVBA PR / SCRL DPU (BE)" | "NV PR / SA DPU (BE)" | "VZW PR / ASBL DPU (BE)" | "OVV PR / SAM DPU (BE)" | "Public institution (BE)" | "IVZW / AISBL (BE)" | "Pawnshop (BE)" | "Polders and water boards (BE)" | "Other legal form (BE)" | "Foreign public body (BE)" | "Company in formation (BE)" | "BV CVOA / SC SCRI (BE)" | "BV CVBA / SC SCRL (BE)" | "BV VOF / SC SNC (BE)" | "BV GCV / SC SCS (BE)" | "BV CVA / SC SCA (BE)" | "BV NV / SC SA (BE)" | "BV BVBA / SC SPRL (BE)" | "European political party (BE)" | "European political foundation (BE)" | "Federal public service (BE)" | "Federal public planning service (BE)" | "Other federal services (BE)" | "Flemish authorities (BE)" | "Walloon region authorities (BE)" | "IVZW PR / AISBL DPU (BE)" | "Brussels-Capital region authorities (BE)" | "French community authorities (BE)" | "German-speaking Community (BE)" | "Provincial authorities (BE)" | "Registered via the ONSSAPL (BE)" | "Cities and municipalities (BE)" | "Pubic social action centre (BE)" | "Local police (BE)" | "Intercommunal (BE)" | "Project association (BE)" | "Service provider association (BE)" | "Representative association (BE)" | "Autonomous municipal company (BE)" | "Autonomous provincial company (BE)" | "CPAS / OCMW Association (BE)" | "Prezone (BE)" | "Hulpverleningszone (BE)" | "CVOA SO / SCRI FS (BE)" | "CVBA SO / SCRL FS (BE)" | "VOF SO / SNC FS (BE)" | "GCW SO / SCS FS (BE)" | "CVA SO / SCA FS (BE)" | "NV SO / SA FS (BE)" | "BVBA SO / SPRL FS (BE)" | "ESV SO / GIE FS (BE)" | "BV / SRL (BE)" | "CommV / SComm (BE)" | "BV PR / SRL DPU (BE)" | "CommV PR / ScommDPU (BE)" | "Other social-purpose public body (BE)" | "Maatschap / SDC (BE)" | "CV / SC (BE)" | "CV PR / SC DPU (BE)" | "Entity without legal personality (BE)" | "Sabiedrība ar ierobežotu atbildību" | "Akciju sabiedrība" | "Eiropas komercsabiedrība" | "Pilnsabiedrība" | "Komandītsabiedrība" | "Kooperatīvā sabiedrība" | "Kooperatīvo biedrību savienība" | "Kooperatīvo biedrību uzņēmums" | "Kooperatīvo biedrību savienības uzņēmums" | "Ārvalsts komersanta filiāle" | "Filiāle" | "Ārvalsts komersanta pārstāvniecība" | "Ārvalsts organizācijas pārstāvniecība" | "Eiropas ekonomisko interešu grupa" | "Biedrība" | "Nodibinājums" | "Arodbiedrība" | "Arodbiedrības patstāvīgā vienība" | "Arodbiedrību apvienība" | "Draudze" | "Baznīca" | "Katoļu baznīcas publisko tiesību persona" | "Diecēze" | "Klosteris" | "Misija" | "Iestāde" | "Nodaļa" | "Savienība" | "Reliģiskas organizācijas uzņēmums" | "Politiskā partija" | "Politisko partiju apvienība" | "Politiska organizācija (partija)" | "Šķīrējtiesa" | "Valsts uzņēmums" | "Pašvaldības uzņēmums" | "Paju sabiedrība" | "Līgumsabiedrība ar pilnu atbildību" | "Sabiedrība ar papildu atbildību" | "Uzņēmējsabiedrības uzņēmums" | "Sabiedriskās organizācijas uzņēmums" | "Sabiedriskā organizācija" | "Vēsturiska forma SPO" | "Vēsturiska forma ASF" | "Vēsturiska forma KOR" | "Vēsturiska forma SAA" | "Vēsturiska forma SPA" | "Vēsturiska forma PRO" | "Cita forma (LV)" | "Interessentskab" | "Kommanditselskab" | "Medarbejderinvesteringsselskab" | "Partrederi" | "Aktieselskab" | "Kommanditaktieselskab/Partnerselskab" | "Anpartsselskab" | "Iværksætterselskab" | "Fonde og andre selvejende institutioner" | "Trust" | "Erhvervsdrivende fond" | "Forening" | "Frivillig forening" | "Andelsselskab (-forening)" | "Andelsselskab med begrænset ansvar" | "Forening/selskab med begrænset ansvar" | "Selskab med begrænset ansvar" | "Forening med begrænset ansvar" | "Europæisk økonomisk firmagruppe" | "Filial af udenlandsk aktieselskab" | "Filial af udenlandsk anpartsselskab" | "Filial af udl. virksomhed m.b.a." | "SCE-selskab" | "Filial af udenlandsk SCE-selskab" | "Filial af anden udenlandsk virksomhed" | "Anden udenlandsk virksomhed" | "Fast forretningssted af EØFG" | "Statslig administrativ enhed" | "Selvstændig offentlig virksomhed" | "Amtskommune" | "Region" | "Primærkommune" | "Folkekirkelige institutioner" | "Enhed under oprettelse" | "Øvrige virksomhedsformer" | "Særlig finansiel virksomhed" | "SE-selskab" | "Filial af SE-selskab" | "Grønlandsk afdeling af udl. virksomhed" | "Anden form (DK)" | "Aksjeselskap" | "Allmennaksjeselskap" | "Europeisk selskap" | "Ansvarlig selskap med solidarisk ansvar" | "Ansvarlig selskap med delt ansvar" | "Kommandittselskap" | "Samvirkeforetak" | "Selskap med begrenset ansvar" | "Boligbyggelag" | "Borettslag" | "Gjensidig forsikringsselskap" | "Sparebank" | "Pensjonskasse" | "Verdipapirfond" | "Stiftelse" | "Forening/lag/innretning" | "Organisasjonsledd" | "Den norske kirke" | "Eierseksjonssameie" | "Tingsrettslig sameie" | "Annen juridisk person" | "Annet foretak ifølge særskilt lov" | "Europeisk økonomisk foretaksgruppe" | "Norskregistrert utenlandsk foretak" | "Utenlandsk enhet" | "Staten" | "Fylkeskommune" | "Kommune" | "Statsforetak" | "Kommunalt foretak" | "Fylkeskommunalt foretak" | "Interkommunalt selskap" | "Administrativ enhet - offentlig sektor" | "Osaühing" | "Aktsiaselts" | "Euroopa äriühing" | "Täisühing" | "Usaldusühing" | "Tulundusühistu" | "Euroopa ühistu" | "Maaparandusühistu" | "Euroopa majandushuviühing" | "Välismaa äriühingu filiaal" | "Mittetulundusühing" | "Korteriühistu" | "Ametiühing" | "Erakond" | "Sihtasutus" | "Kohaliku omavalitsuse asutus" | "Riigiasutus" | "Avalik-õiguslik juriidiline isik";
         /**
          * RegionCode
          * @enum {string}
          */
-        RegionCode: "DE-BW" | "DE-BY" | "DE-BE" | "DE-BB" | "DE-HB" | "DE-HH" | "DE-HE" | "DE-MV" | "DE-NI" | "DE-NW" | "DE-RP" | "DE-SL" | "DE-SN" | "DE-ST" | "DE-SH" | "DE-TH" | "CH-AG" | "CH-AI" | "CH-AR" | "CH-BE" | "CH-BL" | "CH-BS" | "CH-FR" | "CH-GE" | "CH-GL" | "CH-GR" | "CH-JU" | "CH-LU" | "CH-NE" | "CH-NW" | "CH-OW" | "CH-SG" | "CH-SH" | "CH-SO" | "CH-SZ" | "CH-TG" | "CH-TI" | "CH-UR" | "CH-VD" | "CH-VS" | "CH-ZG" | "CH-ZH" | "AT-1" | "AT-2" | "AT-3" | "AT-4" | "AT-5" | "AT-6" | "AT-7" | "AT-8" | "AT-9" | "GB-E12000001" | "GB-E12000002" | "GB-E12000003" | "GB-E12000004" | "GB-E12000005" | "GB-E12000006" | "GB-E12000007" | "GB-E12000008" | "GB-E12000009" | "GB-W92000004" | "GB-S92000003" | "GB-N92000002" | "IE-CW" | "IE-CN" | "IE-CE" | "IE-CO" | "IE-DL" | "IE-D" | "IE-G" | "IE-KY" | "IE-KE" | "IE-KK" | "IE-LS" | "IE-LM" | "IE-LK" | "IE-LD" | "IE-LH" | "IE-MO" | "IE-MH" | "IE-MN" | "IE-OY" | "IE-RN" | "IE-SO" | "IE-TA" | "IE-WD" | "IE-WH" | "IE-WX" | "IE-WW" | "ES-A" | "ES-AB" | "ES-AL" | "ES-O" | "ES-AV" | "ES-B" | "ES-BA" | "ES-BI" | "ES-BU" | "ES-C" | "ES-CA" | "ES-CC" | "ES-CE" | "ES-CO" | "ES-CR" | "ES-CS" | "ES-CU" | "ES-GC" | "ES-GI" | "ES-GR" | "ES-GU" | "ES-H" | "ES-HU" | "ES-PM" | "ES-J" | "ES-L" | "ES-LE" | "ES-LO" | "ES-LU" | "ES-M" | "ES-MA" | "ES-ML" | "ES-MU" | "ES-NA" | "ES-OR" | "ES-P" | "ES-PO" | "ES-S" | "ES-SA" | "ES-SE" | "ES-SG" | "ES-SO" | "ES-SS" | "ES-T" | "ES-TE" | "ES-TF" | "ES-TO" | "ES-V" | "ES-VA" | "ES-VI" | "ES-Z" | "ES-ZA" | "PL-02" | "PL-04" | "PL-06" | "PL-08" | "PL-10" | "PL-12" | "PL-14" | "PL-16" | "PL-18" | "PL-20" | "PL-22" | "PL-24" | "PL-26" | "PL-28" | "PL-30" | "PL-32" | "CZ-10" | "CZ-20" | "CZ-31" | "CZ-32" | "CZ-41" | "CZ-42" | "CZ-51" | "CZ-52" | "CZ-53" | "CZ-63" | "CZ-64" | "CZ-71" | "CZ-72" | "CZ-80" | "BE-VAN" | "BE-VBR" | "BE-VWV" | "BE-VOV" | "BE-VLI" | "BE-WBR" | "BE-WHT" | "BE-WLG" | "BE-WLX" | "BE-WNA" | "BE-BRU" | "LV-RIX" | "LV-DGV" | "LV-JEL" | "LV-JUR" | "LV-LPX" | "LV-REZ" | "LV-VEN" | "LV-002" | "LV-007" | "LV-111" | "LV-011" | "LV-015" | "LV-016" | "LV-022" | "LV-112" | "LV-026" | "LV-033" | "LV-041" | "LV-042" | "LV-047" | "LV-050" | "LV-052" | "LV-054" | "LV-056" | "LV-058" | "LV-059" | "LV-062" | "LV-067" | "LV-068" | "LV-073" | "LV-077" | "LV-080" | "LV-087" | "LV-088" | "LV-089" | "LV-091" | "LV-094" | "LV-097" | "LV-099" | "LV-101" | "LV-113" | "LV-106" | "DK-81" | "DK-82" | "DK-83" | "DK-84" | "DK-85" | "NO-03" | "NO-11" | "NO-15" | "NO-18" | "NO-21" | "NO-22" | "NO-31" | "NO-32" | "NO-33" | "NO-34" | "NO-39" | "NO-40" | "NO-42" | "NO-46" | "NO-50" | "NO-55" | "NO-56";
+        RegionCode: "DE-BW" | "DE-BY" | "DE-BE" | "DE-BB" | "DE-HB" | "DE-HH" | "DE-HE" | "DE-MV" | "DE-NI" | "DE-NW" | "DE-RP" | "DE-SL" | "DE-SN" | "DE-ST" | "DE-SH" | "DE-TH" | "CH-AG" | "CH-AI" | "CH-AR" | "CH-BE" | "CH-BL" | "CH-BS" | "CH-FR" | "CH-GE" | "CH-GL" | "CH-GR" | "CH-JU" | "CH-LU" | "CH-NE" | "CH-NW" | "CH-OW" | "CH-SG" | "CH-SH" | "CH-SO" | "CH-SZ" | "CH-TG" | "CH-TI" | "CH-UR" | "CH-VD" | "CH-VS" | "CH-ZG" | "CH-ZH" | "AT-1" | "AT-2" | "AT-3" | "AT-4" | "AT-5" | "AT-6" | "AT-7" | "AT-8" | "AT-9" | "GB-E12000001" | "GB-E12000002" | "GB-E12000003" | "GB-E12000004" | "GB-E12000005" | "GB-E12000006" | "GB-E12000007" | "GB-E12000008" | "GB-E12000009" | "GB-W92000004" | "GB-S92000003" | "GB-N92000002" | "IE-CW" | "IE-CN" | "IE-CE" | "IE-CO" | "IE-DL" | "IE-D" | "IE-G" | "IE-KY" | "IE-KE" | "IE-KK" | "IE-LS" | "IE-LM" | "IE-LK" | "IE-LD" | "IE-LH" | "IE-MO" | "IE-MH" | "IE-MN" | "IE-OY" | "IE-RN" | "IE-SO" | "IE-TA" | "IE-WD" | "IE-WH" | "IE-WX" | "IE-WW" | "ES-A" | "ES-AB" | "ES-AL" | "ES-O" | "ES-AV" | "ES-B" | "ES-BA" | "ES-BI" | "ES-BU" | "ES-C" | "ES-CA" | "ES-CC" | "ES-CE" | "ES-CO" | "ES-CR" | "ES-CS" | "ES-CU" | "ES-GC" | "ES-GI" | "ES-GR" | "ES-GU" | "ES-H" | "ES-HU" | "ES-PM" | "ES-J" | "ES-L" | "ES-LE" | "ES-LO" | "ES-LU" | "ES-M" | "ES-MA" | "ES-ML" | "ES-MU" | "ES-NA" | "ES-OR" | "ES-P" | "ES-PO" | "ES-S" | "ES-SA" | "ES-SE" | "ES-SG" | "ES-SO" | "ES-SS" | "ES-T" | "ES-TE" | "ES-TF" | "ES-TO" | "ES-V" | "ES-VA" | "ES-VI" | "ES-Z" | "ES-ZA" | "PL-02" | "PL-04" | "PL-06" | "PL-08" | "PL-10" | "PL-12" | "PL-14" | "PL-16" | "PL-18" | "PL-20" | "PL-22" | "PL-24" | "PL-26" | "PL-28" | "PL-30" | "PL-32" | "CZ-10" | "CZ-20" | "CZ-31" | "CZ-32" | "CZ-41" | "CZ-42" | "CZ-51" | "CZ-52" | "CZ-53" | "CZ-63" | "CZ-64" | "CZ-71" | "CZ-72" | "CZ-80" | "BE-VAN" | "BE-VBR" | "BE-VWV" | "BE-VOV" | "BE-VLI" | "BE-WBR" | "BE-WHT" | "BE-WLG" | "BE-WLX" | "BE-WNA" | "BE-BRU" | "LV-RIX" | "LV-DGV" | "LV-JEL" | "LV-JUR" | "LV-LPX" | "LV-REZ" | "LV-VEN" | "LV-002" | "LV-007" | "LV-111" | "LV-011" | "LV-015" | "LV-016" | "LV-022" | "LV-112" | "LV-026" | "LV-033" | "LV-041" | "LV-042" | "LV-047" | "LV-050" | "LV-052" | "LV-054" | "LV-056" | "LV-058" | "LV-059" | "LV-062" | "LV-067" | "LV-068" | "LV-073" | "LV-077" | "LV-080" | "LV-087" | "LV-088" | "LV-089" | "LV-091" | "LV-094" | "LV-097" | "LV-099" | "LV-101" | "LV-113" | "LV-106" | "DK-81" | "DK-82" | "DK-83" | "DK-84" | "DK-85" | "NO-03" | "NO-11" | "NO-15" | "NO-18" | "NO-21" | "NO-22" | "NO-31" | "NO-32" | "NO-33" | "NO-34" | "NO-39" | "NO-40" | "NO-42" | "NO-46" | "NO-50" | "NO-55" | "NO-56" | "EE-37" | "EE-39" | "EE-45" | "EE-50" | "EE-52" | "EE-56" | "EE-60" | "EE-64" | "EE-68" | "EE-71" | "EE-74" | "EE-79" | "EE-81" | "EE-84" | "EE-87";
         /**
          * RegisterCourt
          * @enum {string}
@@ -6451,9 +6768,31 @@ export interface components {
         };
         /**
          * RegisterType
+         * @description The register a company is entered in. The six German types are the divisions of the Handelsregister kept by the local register courts; every other country has one value per register.
+         *
+         *     | Value | Country | Register |
+         *     |---|---|---|
+         *     | `HRA` | Germany | Handelsregister, division A: sole traders (e.K.) and partnerships (OHG, KG, GmbH & Co. KG) |
+         *     | `HRB` | Germany | Handelsregister, division B: corporations (GmbH, UG, AG, SE, KGaA) |
+         *     | `GnR` | Germany | Genossenschaftsregister: cooperatives (eG) |
+         *     | `PR` | Germany | Partnerschaftsregister: partnerships of professionals (PartG) |
+         *     | `VR` | Germany | Vereinsregister: registered associations (e.V.) |
+         *     | `GsR` | Germany | Gesellschaftsregister: registered civil-law partnerships (eGbR) |
+         *     | `CH-HR` | Switzerland | Swiss commercial register (Handelsregister), every canton |
+         *     | `AT-FB` | Austria | Austrian company register (Firmenbuch) |
+         *     | `GB-CR` | United Kingdom | Companies House register of companies |
+         *     | `IE-CRO` | Ireland | Irish Companies Registration Office register |
+         *     | `ES-RM` | Spain | Spanish commercial registers (Registro Mercantil) |
+         *     | `PL-KRS` | Poland | Polish National Court Register (KRS) |
+         *     | `CZ-VR` | Czechia | Czech public register (veřejný rejstřík) |
+         *     | `BE-KBO` | Belgium | Belgian Crossroads Bank for Enterprises (KBO/BCE) |
+         *     | `LV-UR` | Latvia | Latvian Register of Enterprises (Uzņēmumu reģistrs) |
+         *     | `DK-CVR` | Denmark | Danish Central Business Register (CVR) |
+         *     | `NO-ENH` | Norway | Norwegian Register of Legal Entities (Enhetsregisteret) |
+         *     | `EE-AR` | Estonia | Registrite ja Infosüsteemide Keskus |
          * @enum {string}
          */
-        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM" | "PL-KRS" | "CZ-VR" | "BE-KBO" | "LV-UR" | "DK-CVR" | "NO-ENH";
+        RegisterType: "HRA" | "HRB" | "GnR" | "PR" | "VR" | "GsR" | "CH-HR" | "AT-FB" | "GB-CR" | "IE-CRO" | "ES-RM" | "PL-KRS" | "CZ-VR" | "BE-KBO" | "LV-UR" | "DK-CVR" | "NO-ENH" | "EE-AR";
         /**
          * RelatedCompany
          * @description Reference to a related company (parent or subsidiary).
@@ -6463,7 +6802,7 @@ export interface components {
              * Bilanz Type
              * @description Type of the financial statement the relationship was sourced from.
              */
-            bilanz_type?: string | null;
+            bilanz_type: string | null;
             /**
              * Display Name
              * @description Best human-readable name to use in UIs.
@@ -6473,7 +6812,7 @@ export interface components {
              * Eu Id
              * @description firmendata company identifier when available, otherwise `null`.
              */
-            eu_id?: string | null;
+            eu_id: string | null;
             /**
              * Legal Name
              * @description Full legal name as filed.
@@ -6490,28 +6829,28 @@ export interface components {
              * Register Court
              * @description Name of the registering court (Registergericht).
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Register entry number (digits only). Combine with `register_type` for a full reference.
              * @example 12345
              */
-            register_number?: number | null;
+            register_number: number | null;
             /**
              * Register Type
              * @description Register type code (e.g. `HRB`, `HRA`, `GnR`, `PR`, `VR`).
              */
-            register_type?: string | null;
+            register_type: string | null;
             /**
              * Registered Seat
              * @description Registered seat city.
              */
-            registered_seat?: string | null;
+            registered_seat: string | null;
             /**
              * Reporting Year
              * @description Fiscal year the relationship was reported in.
              */
-            reporting_year?: number | null;
+            reporting_year: number | null;
         };
         /**
          * RelationshipsBlock
@@ -6526,12 +6865,12 @@ export interface components {
              */
             object: "company_relationships";
             /** @description Reported parent company, when known. */
-            parent_company?: components["schemas"]["RelatedCompany"] | null;
+            parent_company: components["schemas"]["RelatedCompany"] | null;
             /**
              * Subsidiaries
              * @description Reported subsidiaries, ordered by name. At most 25 — `subsidiaries_total` says how many there are.
              */
-            subsidiaries?: components["schemas"]["RelatedCompany"][];
+            subsidiaries: components["schemas"]["RelatedCompany"][];
             /**
              * Subsidiaries Total
              * @description Number of reported subsidiaries, including any beyond the 25 listed in `subsidiaries`.
@@ -6545,23 +6884,23 @@ export interface components {
          */
         SearchHit: {
             /** @description Registered seat address. */
-            address?: components["schemas"]["Address"] | null;
+            address: components["schemas"]["Address"] | null;
             /**
              * Company Number
              * @description UK Companies House company number (8 characters, leading zeros kept). Null outside the UK.
              */
-            company_number?: string | null;
+            company_number: string | null;
             /**
              * Country Code
              * @description ISO 3166-1 alpha-2 code of the country whose register the company is entered in. `DE` covers all German registers (Handelsregister, Genossenschafts-, Partnerschafts-, Vereinsregister); `GB` is the UK Companies House register.
              * @enum {string}
              */
-            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO";
+            country_code: "DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE";
             /**
              * Cpv Award Codes
              * @description CPV (Common Procurement Vocabulary) codes from public-procurement awards.
              */
-            cpv_award_codes?: string[];
+            cpv_award_codes: string[];
             /**
              * Display Name
              * @description The legal name without its legal-form suffix and status markers (`VOLKSWAGEN AKTIENGESELLSCHAFT` → `VOLKSWAGEN`, `Siemens Suisse SA` → `Siemens Suisse`). UK (`GB`) names, which Companies House registers in upper case, come in readable case (`TESCO PLC` → `Tesco plc`, `ASTRAZENECA PLC` → `AstraZeneca plc`); `legal_name` keeps the register spelling. Identical for the same company on every endpoint.
@@ -6571,27 +6910,27 @@ export interface components {
              * Employee Count
              * @description Most recently reported employee count.
              */
-            employee_count?: number | null;
+            employee_count: number | null;
             /**
              * Employee Count Year
              * @description Fiscal year (`YYYY`) that `employee_count` is for.
              */
-            employee_count_year?: number | null;
+            employee_count_year: number | null;
             /**
              * Eu Id
-             * @description firmendata company identifier.
+             * @description The company id: pass it to the `/v1/companies/{eu_id}` endpoints.
              */
             eu_id: string;
             /**
              * Financial Year
              * @description The company's latest filing year (`YYYY`) — the most recent year for which *any* financial statement is on file. This is a filing-activity indicator, **not** the year of the figures above; for those use `revenue_year`, `profit_year` and `total_assets_year`. Typically 1–3 years behind the current calendar year due to filing and publication delays. Null when no financials have been filed.
              */
-            financial_year?: number | null;
+            financial_year: number | null;
             /**
              * Founded At
              * @description Founding date, when reported. A date of 1 January usually means the register states only the year.
              */
-            founded_at?: string | null;
+            founded_at: string | null;
             /**
              * Is Branch
              * @description `true` when this register entry is a branch office (Zweigniederlassung, succursale) of a company registered elsewhere, not a company of its own. Same rule as `CompanyDetail.is_branch`.
@@ -6620,70 +6959,70 @@ export interface components {
              * Profit
              * @description Most recently reported annual profit in EUR (Jahresüberschuss / Bilanzgewinn). The fiscal year it is for is `profit_year`, which is **not** guaranteed to equal `revenue_year`.
              */
-            profit?: number | null;
+            profit: number | null;
             /**
              * Profit Year
              * @description Fiscal year (`YYYY`) that `profit` is for.
              */
-            profit_year?: number | null;
+            profit_year: number | null;
             /**
              * Register Canton
              * @description Swiss companies only: two-letter code of the canton whose commercial register keeps the entry (e.g. `VD`). `null` for every other country.
              * @example VD
              */
-            register_canton?: string | null;
+            register_canton: string | null;
             /**
              * Register Court
              * @description Registering court (Registergericht, Firmenbuchgericht) for German and Austrian companies; the jurisdiction (England and Wales, Scotland or Northern Ireland) for UK companies; for Swiss companies, the full name of the canton whose register office keeps the entry (e.g. `Vaud`).
              */
-            register_court?: string | null;
+            register_court: string | null;
             /**
              * Register Number
              * @description Register entry number (digits only). Combine with `register_type` for a full reference. `null` for UK companies (their company number is in `eu_id`).
              * @example 12345
              */
-            register_number?: number | null;
+            register_number: number | null;
             /**
              * Register Type
              * @description Register type code (e.g. `HRB`, `HRA`, `GnR`, `PR`, `VR`, `CH-HR`, `AT-FB`, `GB-CR`).
              */
-            register_type?: string | null;
+            register_type: string | null;
             /**
              * Registered Seat
              * @description Registered seat as filed (may include district).
              */
-            registered_seat?: string | null;
+            registered_seat: string | null;
             /**
              * Revenue
              * @description Most recently reported annual revenue in EUR (Umsatzerlöse). The fiscal year it is for is `revenue_year`. Null when the company has never disclosed one — which is the common case, not an edge case: small and medium-sized filers publish abridged accounts with no profit-and-loss statement. Use `total_assets` for a size measure with far broader coverage.
              */
-            revenue?: number | null;
+            revenue: number | null;
             /**
              * Revenue Year
              * @description Fiscal year (`YYYY`) that `revenue` is for. May differ from `profit_year`, `total_assets_year` and `financial_year` — each figure is resolved to the most recent filing that actually carries it, so do not assume two of them share a year when computing ratios.
              */
-            revenue_year?: number | null;
+            revenue_year: number | null;
             /**
              * Total Assets
              * @description Balance-sheet total (Bilanzsumme) in EUR, from the most recent filing that reports one. Every filing company publishes a balance sheet — abridged accounts omit the profit-and-loss statement but not this — which makes it the most widely available measure of company size.
              */
-            total_assets?: number | null;
+            total_assets: number | null;
             /**
              * Total Assets Year
              * @description Fiscal year (`YYYY`) that `total_assets` is for.
              */
-            total_assets_year?: number | null;
+            total_assets_year: number | null;
             /**
              * Uid
              * @description Swiss companies only: the Unternehmens-Identifikationsnummer in its official format. `null` for every other country.
              * @example CHE-105.909.036
              */
-            uid?: string | null;
+            uid: string | null;
             /**
              * Website
              * @description Primary web domain associated with the company.
              */
-            website?: string | null;
+            website: string | null;
         };
         /**
          * SearchResponse
@@ -6694,21 +7033,21 @@ export interface components {
              * Data
              * @description Search hits for this page.
              */
-            data?: components["schemas"]["SearchHit"][];
+            data: components["schemas"]["SearchHit"][];
             /**
              * Execution Time Ms
              * @description Server-side query execution time in whole milliseconds.
              */
-            execution_time_ms?: number | null;
+            execution_time_ms: number | null;
             /**
              * Filters Echo
              * @description The effective filter values applied to this query, echoed back for client convenience.
              */
-            filters_echo?: {
+            filters_echo: {
                 [key: string]: unknown;
             };
             /** @description Outcome of the `fetch_realtime` register discovery for this request. `last_checked_at` is always `null` here — the hits span many companies, so no single slice timestamp applies. */
-            freshness?: components["schemas"]["Freshness"];
+            freshness: components["schemas"]["Freshness"];
             /**
              * Object
              * @description Discriminator. Always `list`.
@@ -6717,7 +7056,7 @@ export interface components {
              */
             object: "list";
             /** @description Pagination metadata for this page. */
-            pagination?: components["schemas"]["PaginationInfo"];
+            pagination: components["schemas"]["PaginationInfo"];
         };
         /**
          * SeatEntry
@@ -6729,13 +7068,13 @@ export interface components {
              * @description Date of the register entry. `null` when the entry carries no date.
              * @example 2021-07-15
              */
-            entry_date?: string | null;
+            entry_date: string | null;
             /**
              * Entry Number
              * @description Running number of the register entry (laufende Nummer der Eintragung).
              * @example 124
              */
-            entry_number?: number | null;
+            entry_number: number | null;
             /**
              * Object
              * @description Discriminator. Always `seat_entry`.
@@ -6767,7 +7106,7 @@ export interface components {
              */
             object: "shareholder";
             /** @description Organisation details (when `party_type` is `organization`). */
-            organization?: components["schemas"]["OrganizationRef"] | null;
+            organization: components["schemas"]["OrganizationRef"] | null;
             /**
              * Party Type
              * @description Type of shareholder. Determines whether `person` or `organization` is populated.
@@ -6775,19 +7114,19 @@ export interface components {
              */
             party_type: "natural_person" | "organization";
             /** @description Natural-person details (when `party_type` is `natural_person`). */
-            person?: components["schemas"]["Person"] | null;
+            person: components["schemas"]["Person"] | null;
             /**
              * Role
              * @description Role in a Kommanditgesellschaft (`Kommanditist(in)` or `Persönlich haftende(r) Gesellschafter(in)`); null for Gesellschafterliste rows.
              */
-            role?: string | null;
+            role: string | null;
             /**
              * Share Percent
              * @description Aggregated share percentage in [0, 100].
              */
-            share_percent?: number | null;
+            share_percent: number | null;
             /** @description Nominal value of the shares held. */
-            shares_nominal?: components["schemas"]["Money"] | null;
+            shares_nominal: components["schemas"]["Money"] | null;
             /**
              * Source
              * @description `register` for the partners of a KG read from the commercial register (a KG files no Gesellschafterliste); `share_percent` is then the Kommanditist's share of the summed Hafteinlagen, and null for personally liable partners and for every partner of a KG without a GmbH/UG general partner.
@@ -6799,7 +7138,7 @@ export interface components {
              * Total Shares
              * @description Total number of shares held.
              */
-            total_shares?: number | null;
+            total_shares: number | null;
         };
         /**
          * ShareholdersCoverage
@@ -6817,7 +7156,7 @@ export interface components {
              * Reason
              * @description Explanation of a `not_applicable` answer, when there is one; `null` otherwise.
              */
-            reason?: string | null;
+            reason: string | null;
             /**
              * Status
              * @description Coverage status. `available`: cap table available and returned; `not_applicable`: legal form does not file a Gesellschafterliste, or the company is Austrian (no shareholder data yet), or Irish (the CRO publishes no shareholder list as open data), or Spanish (shareholder lists are not public), or British (no UK register publishes a shareholder list; persons with significant control are on the UBO endpoint); `not_filed`: filing expected but not yet received; `token_limit_reached`: filing too large to process.
@@ -6832,7 +7171,7 @@ export interface components {
          */
         ShareholdersReport: {
             /** @description Latest cap-table snapshot. `null` unless `coverage.status == "available"`. */
-            as_of_snapshot?: components["schemas"]["ShareholdersSnapshot"] | null;
+            as_of_snapshot: components["schemas"]["ShareholdersSnapshot"] | null;
             /** @description Coverage status for this company. */
             coverage: components["schemas"]["ShareholdersCoverage"];
             /**
@@ -6866,7 +7205,7 @@ export interface components {
              * Shareholders
              * @description Shareholders in this snapshot.
              */
-            shareholders?: components["schemas"]["Shareholder"][];
+            shareholders: components["schemas"]["Shareholder"][];
         };
         /**
          * SocialProfile
@@ -6948,14 +7287,14 @@ export interface components {
              * Last Attempted At
              * @description UTC timestamp of the most recent delivery attempt.
              */
-            last_attempted_at?: string | null;
+            last_attempted_at: string | null;
             /** @description Detail of the most recent delivery attempt. `null` until the first attempt has been made. */
-            last_event?: components["schemas"]["SubscriptionEventStatus"] | null;
+            last_event: components["schemas"]["SubscriptionEventStatus"] | null;
             /**
              * Latest Succeeded Publish Date
              * @description Publish date of the document last successfully delivered. The next webhook is sent only when a strictly newer publish date appears.
              */
-            latest_succeeded_publish_date?: string | null;
+            latest_succeeded_publish_date: string | null;
             /** @description `recurring` keeps delivering forever at the configured `cadence`. `one_time` keeps polling at the configured `cadence` until the first successful delivery, then stops. The subscription remains available as a record — `DELETE` it when you're done. */
             mode: components["schemas"]["SubscriptionMode"];
             /** @description Delivery transport — `webhook`, `email`, or `null` for async (poll-only) subscriptions, where no outbound delivery is performed and the customer consumes change events via the events API. */
@@ -6971,13 +7310,13 @@ export interface components {
              * Recipient Email
              * @description Email recipient. Populated only when `notification_type=email`.
              */
-            recipient_email?: string | null;
+            recipient_email: string | null;
             /**
              * Subscription End Date
              * @description Optional terminal date. After this calendar day the subscription stops checking for updates; the configuration stays in place until you `DELETE` it.
              */
-            subscription_end_date?: string | null;
-            /** @description Slice of company data this subscription tracks. See the `SubscriptionType` schema for the per-value coverage table — in particular: `shareholders` auto-falls-back to Musterprotokoll for simplified-procedure GmbHs, while `articles_of_association` does not (pick `model_protocol` instead for those companies). */
+            subscription_end_date: string | null;
+            /** @description Slice of company data this subscription tracks. The `SubscriptionType` schema describes each value; which types a company's country supports is the table in *Create subscription*. */
             subscription_type: components["schemas"]["SubscriptionType"];
             /**
              * Updated At
@@ -6989,7 +7328,7 @@ export interface components {
              * Webhook Url
              * @description Webhook receiver URL. Populated only when `notification_type=webhook`. https only.
              */
-            webhook_url?: string | null;
+            webhook_url: string | null;
         };
         /** SubscriptionCreateRequest */
         SubscriptionCreateRequest: {
@@ -7000,7 +7339,7 @@ export interface components {
             cadence: components["schemas"]["NotificationCadence"];
             /**
              * Eu Id
-             * @description firmendata company identifier to subscribe against. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids.
+             * @description The company to subscribe to. The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids.
              * @example DEF1103R.HRB279792B
              */
             eu_id: string;
@@ -7039,7 +7378,7 @@ export interface components {
              * @description Optional terminal date. After this calendar day the subscription stops checking for updates. **Default: `null`** — open-ended subscription.
              */
             subscription_end_date?: string | null;
-            /** @description Which slice of company data to track. Not every type is available for every country (422 otherwise): German companies support all types; AT `details`/`history`; CH `details`/`history`/`shareholders` (GmbH only); GB `details`/`history`/`ubo`. See the `SubscriptionType` schema for the per-value coverage table — `shareholders` works for every GmbH/UG (it auto-falls-back to Musterprotokoll when no Liste is filed), while `doc_articles_of_association` does not — pick `doc_model_protocol` for the founding deed of simplified-procedure companies. */
+            /** @description Which slice of company data to track. Not every type is available for every country (422 otherwise): the table in *Create subscription* lists the types per country, and the `SubscriptionType` schema describes each value. For German GmbH/UG cap tables pick `shareholders` (it falls back to the Musterprotokoll when no Liste der Gesellschafter is filed); `doc_articles_of_association` has no such fallback — pick `doc_model_protocol` for the founding deed of simplified-procedure companies. */
             subscription_type: components["schemas"]["SubscriptionType"];
             /**
              * Webhook Url
@@ -7089,14 +7428,14 @@ export interface components {
              * Last Attempted At
              * @description UTC timestamp of the most recent delivery attempt.
              */
-            last_attempted_at?: string | null;
+            last_attempted_at: string | null;
             /** @description Detail of the most recent delivery attempt. `null` until the first attempt has been made. */
-            last_event?: components["schemas"]["SubscriptionEventStatus"] | null;
+            last_event: components["schemas"]["SubscriptionEventStatus"] | null;
             /**
              * Latest Succeeded Publish Date
              * @description Publish date of the document last successfully delivered. The next webhook is sent only when a strictly newer publish date appears.
              */
-            latest_succeeded_publish_date?: string | null;
+            latest_succeeded_publish_date: string | null;
             /** @description `recurring` keeps delivering forever at the configured `cadence`. `one_time` keeps polling at the configured `cadence` until the first successful delivery, then stops. The subscription remains available as a record — `DELETE` it when you're done. */
             mode: components["schemas"]["SubscriptionMode"];
             /** @description Delivery transport — `webhook`, `email`, or `null` for async (poll-only) subscriptions, where no outbound delivery is performed and the customer consumes change events via the events API. */
@@ -7112,13 +7451,13 @@ export interface components {
              * Recipient Email
              * @description Email recipient. Populated only when `notification_type=email`.
              */
-            recipient_email?: string | null;
+            recipient_email: string | null;
             /**
              * Subscription End Date
              * @description Optional terminal date. After this calendar day the subscription stops checking for updates; the configuration stays in place until you `DELETE` it.
              */
-            subscription_end_date?: string | null;
-            /** @description Slice of company data this subscription tracks. See the `SubscriptionType` schema for the per-value coverage table — in particular: `shareholders` auto-falls-back to Musterprotokoll for simplified-procedure GmbHs, while `articles_of_association` does not (pick `model_protocol` instead for those companies). */
+            subscription_end_date: string | null;
+            /** @description Slice of company data this subscription tracks. The `SubscriptionType` schema describes each value; which types a company's country supports is the table in *Create subscription*. */
             subscription_type: components["schemas"]["SubscriptionType"];
             /**
              * Updated At
@@ -7130,12 +7469,12 @@ export interface components {
              * Webhook Secret
              * @description HMAC-SHA256 signing secret. Populated only for `notification_type=webhook` subscriptions. Store it somewhere safe — firmendata cannot re-display it. Use it to verify the `X-Firmendata-Signature` header on every incoming webhook (the signed string is `f"{X-Firmendata-Timestamp}.{raw_request_body}"`). Always `null` for `notification_type=email`.
              */
-            webhook_secret?: string | null;
+            webhook_secret: string | null;
             /**
              * Webhook Url
              * @description Webhook receiver URL. Populated only when `notification_type=webhook`. https only.
              */
-            webhook_url?: string | null;
+            webhook_url: string | null;
         };
         /**
          * SubscriptionEvent
@@ -7167,22 +7506,22 @@ export interface components {
              * Delivery Duration Ms
              * @description Wall-clock time of the last delivery attempt in milliseconds.
              */
-            delivery_duration_ms?: number | null;
+            delivery_duration_ms: number | null;
             /**
              * Delivery Error
              * @description Short error string from a failing delivery attempt.
              */
-            delivery_error?: string | null;
+            delivery_error: string | null;
             /**
              * Delivery Http Status
              * @description Webhook only: HTTP status of the last in-run attempt, or `null` on transport-level failure. Always `null` for email and for async (poll-only) events.
              */
-            delivery_http_status?: number | null;
+            delivery_http_status: number | null;
             /**
              * Delivery Response Excerpt
              * @description First ~512 chars of your endpoint's response body, captured for debugging. Webhook only.
              */
-            delivery_response_excerpt?: string | null;
+            delivery_response_excerpt: string | null;
             /**
              * Event Id
              * @description UUID echoed in the `X-Firmendata-Delivery-Id` header of the outgoing webhook. Use it to correlate this status with the request your endpoint received.
@@ -7192,7 +7531,7 @@ export interface components {
              * Finished At
              * @description UTC timestamp the attempt finished, or `null` while still in progress.
              */
-            finished_at?: string | null;
+            finished_at: string | null;
             /** @description Transport this event was delivered over — `webhook`, `email`, or `null` for async (poll-only) subscriptions. Inherited from the parent subscription, which is immutable, so every event for a given subscription carries the same value. For email and async events the `request_url` / `request_signature` / `request_timestamp` / `delivery_http_status` fields are always `null`. For async events `request_body` is populated (the customer consumes the change payload through the events API); for email it is null. */
             notification_type: components["schemas"]["NotificationType"] | null;
             /**
@@ -7204,46 +7543,63 @@ export interface components {
             object: "subscription_event";
             /**
              * Outcome
-             * @description What happened on this attempt. One of: `change_delivered`, `no_change_silent`, `webhook_delivery_failed`, `scrape_failed_company_not_found`, `scrape_failed_file_not_found`, `scrape_failed_documents_temporarily_unavailable`, `scrape_failed_platform_error`, `scrape_failed_parser_error`, `scrape_failed_unknown`, `skipped_unsupported`, `skipped_ended`.
+             * @description What happened on this check. Only `change_delivered` and `delivery_failed` involve a notification.
+             *
+             *     | `outcome` | meaning and what to do |
+             *     |---|---|
+             *     | `change_delivered` | New data; the notification was sent (or, for async subscriptions, stored as this event). Nothing to do. |
+             *     | `no_change_silent` | Checked; nothing new since the last delivery, so nothing was sent. Nothing to do. |
+             *     | `delivery_failed` | New data, but the webhook or email failed after all attempts (`delivery_http_status`, `delivery_error`). Make the endpoint answer 2xx within 30 s; it is sent again at the next check, or resend a webhook now (`POST /v1/subscriptions/events/{event_id}/resend`). |
+             *     | `scrape_failed_company_not_found` | The register no longer lists the company (deleted or merged). Check it with `GET /v1/companies/{eu_id}`; delete the subscription if it is gone. |
+             *     | `scrape_failed_file_not_found` | The company has not filed the tracked document (e.g. no Musterprotokoll). Checked again each cadence; for cap tables subscribe to `shareholders` instead. |
+             *     | `scrape_failed_documents_temporarily_unavailable` | The register's document service did not answer. Retried at the next check; nothing to do. |
+             *     | `scrape_failed_platform_error` | The register portal was unreachable. Retried at the next check; nothing to do. |
+             *     | `scrape_failed_parser_error` | firmendata fetched the data but could not read it. Retried at the next check; contact support if it repeats. |
+             *     | `scrape_failed_unknown` | Unexpected error. Retried at the next check; contact support if it repeats. |
+             *     | `skipped_unsupported` | No check ran: the type is not available for this company (see the table in *Create subscription*), or the company is hidden at its request. Delete the subscription or pick a supported type. |
+             *     | `skipped_ended` | No check ran: `subscription_end_date` has passed. Delete the subscription, or create a new one to keep watching. |
+             * @example change_delivered
+             * @example no_change_silent
+             * @example delivery_failed
              */
             outcome: string;
             /**
              * Publish Date Previous
              * @description The previous `latest_succeeded_publish_date`, for diffing.
              */
-            publish_date_previous?: string | null;
+            publish_date_previous: string | null;
             /**
              * Publish Date Seen
              * @description Publish date observed in the latest check (max register entry date or file publication date).
              */
-            publish_date_seen?: string | null;
+            publish_date_seen: string | null;
             /**
              * Request Body
-             * @description The exact JSON body firmendata POSTed to your endpoint. `null` for email events and older events without a recorded request body. Re-verify the signature with: `hmac_sha256(secret, f'{request_timestamp}.{json.dumps(request_body, separators=(",",":"))}')`.
+             * @description The exact JSON body firmendata POSTed to your endpoint. `null` for email events, older events without a recorded request body, events older than 90 days (bodies are kept 90 days), and while a data-removal (GDPR) rule applies to the company. Re-verify the signature with: `hmac_sha256(secret, f'{request_timestamp}.{json.dumps(request_body, separators=(",",":"))}')`.
              */
-            request_body?: {
+            request_body: {
                 [key: string]: unknown;
             } | null;
             /**
              * Request Signature
              * @description The `X-Firmendata-Signature` header firmendata sent. Format: `sha256=<hex>`.
              */
-            request_signature?: string | null;
+            request_signature: string | null;
             /**
              * Request Timestamp
              * @description The `X-Firmendata-Timestamp` header (unix-seconds) firmendata sent.
              */
-            request_timestamp?: string | null;
+            request_timestamp: string | null;
             /**
              * Request Url
              * @description The webhook URL firmendata used for this attempt. May differ from the subscription's current `webhook_url` if the URL was changed via PATCH after the event.
              */
-            request_url?: string | null;
+            request_url: string | null;
             /**
              * Data check error message
              * @description Explanation of a failed data check, or `null` for successful or non-failure events. Failed checks are retried on the configured `cadence`. For `scrape_failed_company_not_found`, the company must reappear in the register before data can be retrieved.
              */
-            scrape_error_message?: string | null;
+            scrape_error_message: string | null;
             /**
              * Started At
              * Format: date-time
@@ -7257,7 +7613,7 @@ export interface components {
              * Data
              * @description Events for the subscription, newest first.
              */
-            data?: components["schemas"]["SubscriptionEvent"][];
+            data: components["schemas"]["SubscriptionEvent"][];
             /**
              * Object
              * @description Discriminator. Always `list`.
@@ -7266,7 +7622,7 @@ export interface components {
              */
             object: "list";
             /** @description Pagination metadata for this page. */
-            pagination?: components["schemas"]["PaginationInfo"];
+            pagination: components["schemas"]["PaginationInfo"];
         };
         /**
          * SubscriptionEventResendResponse
@@ -7282,14 +7638,14 @@ export interface components {
              * Error
              * @description Short error string when the resend did not succeed.
              */
-            error?: string | null;
+            error: string | null;
             /** @description The new event recording this resend. Has its own fresh `event_id`. The receiver sees that same id in the body and in the `X-Firmendata-Delivery-Id` header. */
             event: components["schemas"]["SubscriptionEvent"];
             /**
              * Http Status
              * @description HTTP status of the last in-run attempt, or `null` on transport failure.
              */
-            http_status?: number | null;
+            http_status: number | null;
             /**
              * Object
              * @description Discriminator. Always `subscription_event_resend`.
@@ -7328,17 +7684,17 @@ export interface components {
              * Delivery Duration Ms
              * @description Wall-clock time of the last delivery attempt in milliseconds.
              */
-            delivery_duration_ms?: number | null;
+            delivery_duration_ms: number | null;
             /**
              * Delivery Error
              * @description Short error string from a failing delivery attempt.
              */
-            delivery_error?: string | null;
+            delivery_error: string | null;
             /**
              * Delivery Http Status
              * @description Webhook only: HTTP status of the last in-run attempt, or `null` on transport-level failure. Always `null` for email and for async (poll-only) events.
              */
-            delivery_http_status?: number | null;
+            delivery_http_status: number | null;
             /**
              * Event Id
              * @description UUID echoed in the `X-Firmendata-Delivery-Id` header of the outgoing webhook. Use it to correlate this status with the request your endpoint received.
@@ -7348,7 +7704,7 @@ export interface components {
              * Finished At
              * @description UTC timestamp the attempt finished, or `null` while still in progress.
              */
-            finished_at?: string | null;
+            finished_at: string | null;
             /**
              * Object
              * @description Discriminator. Always `subscription_event_status`.
@@ -7358,24 +7714,41 @@ export interface components {
             object: "subscription_event_status";
             /**
              * Outcome
-             * @description What happened on this attempt. One of: `change_delivered`, `no_change_silent`, `webhook_delivery_failed`, `scrape_failed_company_not_found`, `scrape_failed_file_not_found`, `scrape_failed_documents_temporarily_unavailable`, `scrape_failed_platform_error`, `scrape_failed_parser_error`, `scrape_failed_unknown`, `skipped_unsupported`, `skipped_ended`.
+             * @description What happened on this check. Only `change_delivered` and `delivery_failed` involve a notification.
+             *
+             *     | `outcome` | meaning and what to do |
+             *     |---|---|
+             *     | `change_delivered` | New data; the notification was sent (or, for async subscriptions, stored as this event). Nothing to do. |
+             *     | `no_change_silent` | Checked; nothing new since the last delivery, so nothing was sent. Nothing to do. |
+             *     | `delivery_failed` | New data, but the webhook or email failed after all attempts (`delivery_http_status`, `delivery_error`). Make the endpoint answer 2xx within 30 s; it is sent again at the next check, or resend a webhook now (`POST /v1/subscriptions/events/{event_id}/resend`). |
+             *     | `scrape_failed_company_not_found` | The register no longer lists the company (deleted or merged). Check it with `GET /v1/companies/{eu_id}`; delete the subscription if it is gone. |
+             *     | `scrape_failed_file_not_found` | The company has not filed the tracked document (e.g. no Musterprotokoll). Checked again each cadence; for cap tables subscribe to `shareholders` instead. |
+             *     | `scrape_failed_documents_temporarily_unavailable` | The register's document service did not answer. Retried at the next check; nothing to do. |
+             *     | `scrape_failed_platform_error` | The register portal was unreachable. Retried at the next check; nothing to do. |
+             *     | `scrape_failed_parser_error` | firmendata fetched the data but could not read it. Retried at the next check; contact support if it repeats. |
+             *     | `scrape_failed_unknown` | Unexpected error. Retried at the next check; contact support if it repeats. |
+             *     | `skipped_unsupported` | No check ran: the type is not available for this company (see the table in *Create subscription*), or the company is hidden at its request. Delete the subscription or pick a supported type. |
+             *     | `skipped_ended` | No check ran: `subscription_end_date` has passed. Delete the subscription, or create a new one to keep watching. |
+             * @example change_delivered
+             * @example no_change_silent
+             * @example delivery_failed
              */
             outcome: string;
             /**
              * Publish Date Previous
              * @description The previous `latest_succeeded_publish_date`, for diffing.
              */
-            publish_date_previous?: string | null;
+            publish_date_previous: string | null;
             /**
              * Publish Date Seen
              * @description Publish date observed in the latest check (max register entry date or file publication date).
              */
-            publish_date_seen?: string | null;
+            publish_date_seen: string | null;
             /**
              * Data check error message
              * @description Explanation of a failed data check, or `null` for successful or non-failure events. Failed checks are retried on the configured `cadence`. For `scrape_failed_company_not_found`, the company must reappear in the register before data can be retrieved.
              */
-            scrape_error_message?: string | null;
+            scrape_error_message: string | null;
             /**
              * Started At
              * Format: date-time
@@ -7389,7 +7762,7 @@ export interface components {
              * Data
              * @description Subscriptions owned by the calling user, newest first.
              */
-            data?: components["schemas"]["Subscription"][];
+            data: components["schemas"]["Subscription"][];
             /**
              * Object
              * @description Discriminator. Always `list`.
@@ -7398,7 +7771,7 @@ export interface components {
              */
             object: "list";
             /** @description Pagination metadata for this page. */
-            pagination?: components["schemas"]["PaginationInfo"];
+            pagination: components["schemas"]["PaginationInfo"];
         };
         /**
          * SubscriptionMode
@@ -7422,7 +7795,7 @@ export interface components {
             delivery_scenario: components["schemas"]["WebhookTestDeliveryScenario"];
             /**
              * Eu Id
-             * @description Company identifier embedded in the test payload. Does not need to be known to firmendata — only used to compose the example links.
+             * @description Company identifier embedded in the test payload. Must name a company firmendata serves (`404` otherwise); a lower-case or shortened German id is resolved.
              * @example DEF1103R.HRB279792B
              */
             eu_id: string;
@@ -7446,7 +7819,7 @@ export interface components {
              * @constant
              */
             scenario: "change";
-            /** @description Subscription type to mimic. Determines the bilingual summary, the webhook `event_type` header (e.g. `articles_of_association.updated`), the email subject + body, and the `data.links` block. See the `SubscriptionType` schema for the per-value coverage table. */
+            /** @description Subscription type to mimic. Determines the bilingual summary, the webhook `event_type` header (e.g. `doc_articles_of_association.updated`), the email subject + body, the top-level `links` and the shape of `data` (see `WebhookBody`). Which types a company supports is the table in *Create subscription*. */
             subscription_type: components["schemas"]["SubscriptionType"];
             /**
              * Webhook Url
@@ -7469,9 +7842,9 @@ export interface components {
              * Attempts
              * @description Per-attempt detail. One element for `success`, `bad_signature`, and `stale_timestamp`; two for `retry_delivery` (sharing the same signature, timestamp, body, and `X-Firmendata-Delivery-Id`). `null` for email tests.
              */
-            attempts?: components["schemas"]["WebhookTestAttempt"][] | null;
+            attempts: components["schemas"]["WebhookTestAttempt"][] | null;
             /** @description Echo of the `delivery_scenario` requested. `null` for email tests. */
-            delivery_scenario?: components["schemas"]["WebhookTestDeliveryScenario"] | null;
+            delivery_scenario: components["schemas"]["WebhookTestDeliveryScenario"] | null;
             /**
              * Duration Ms
              * @description Wall-clock milliseconds for the entire test — sum across attempts when `delivery_scenario=retry_delivery`.
@@ -7490,17 +7863,17 @@ export interface components {
              * Receiver Error
              * @description Short error string when the test failed.
              */
-            receiver_error?: string | null;
+            receiver_error: string | null;
             /**
              * Receiver Http Status
              * @description Webhook only: HTTP status the receiver returned. `null` for email tests or transport-level failure.
              */
-            receiver_http_status?: number | null;
+            receiver_http_status: number | null;
             /**
              * Receiver Response Excerpt
              * @description Webhook only: first ~512 chars of the receiver's response body.
              */
-            receiver_response_excerpt?: string | null;
+            receiver_response_excerpt: string | null;
             /**
              * Receiver Succeeded
              * @description Webhook: the receiver returned a 2xx status. Email: the email provider accepted the message.
@@ -7510,61 +7883,61 @@ export interface components {
              * Recipient Email
              * @description Address the test email was sent to. `null` for webhook tests.
              */
-            recipient_email?: string | null;
+            recipient_email: string | null;
             /**
              * Sent Body
              * @description Exact JSON body sent to the webhook. `null` for email tests.
              */
-            sent_body?: {
+            sent_body: {
                 [key: string]: unknown;
             } | null;
             /**
              * Sent Body Html
              * @description Full HTML body of the test email. `null` for webhook tests.
              */
-            sent_body_html?: string | null;
+            sent_body_html: string | null;
             /**
              * Sent Event Id
              * @description Value sent in `X-Firmendata-Delivery-Id`. `null` for email tests.
              */
-            sent_event_id?: string | null;
+            sent_event_id: string | null;
             /**
              * Sent Event Type
              * @description Value sent in `X-Firmendata-Event-Type`. `null` for email tests.
              */
-            sent_event_type?: string | null;
+            sent_event_type: string | null;
             /**
              * Sent Signature Header
              * @description Full `X-Firmendata-Signature` header value. `null` for email tests.
              */
-            sent_signature_header?: string | null;
+            sent_signature_header: string | null;
             /**
              * Sent Subject
              * @description Subject line of the test email. `null` for webhook tests.
              */
-            sent_subject?: string | null;
+            sent_subject: string | null;
             /**
              * Sent Timestamp Header
              * @description Full `X-Firmendata-Timestamp` header value. `null` for email tests.
              */
-            sent_timestamp_header?: string | null;
+            sent_timestamp_header: string | null;
             /**
              * Webhook Secret
              * @description HMAC-SHA256 signing secret used for the webhook test. Always the same documented public constant `firmendata_test_secret_do_not_use_in_production`, so you can hard-code it. `null` for email tests.
              */
-            webhook_secret?: string | null;
+            webhook_secret: string | null;
             /**
              * Webhook Url
              * @description URL the test was POSTed to. `null` for email tests.
              */
-            webhook_url?: string | null;
+            webhook_url: string | null;
         };
         /**
          * SubscriptionType
          * @description Slice of company data a subscription tracks. Two flavours:
          *
-         *     - **Parsed-data** types — `details`, `history`, `shareholders`, `ubo`. The webhook body's `data` block carries a publish-date timestamp and `links` to the v1 endpoints that serve the parsed JSON.
-         *     - **Document** types — every `doc_*` value. The webhook body's `data.download.url` is a 7-day presigned URL to the PDF, so the customer can fetch the file directly without a follow-up API call. After expiry, `GET /v1/companies/{eu_id}/documents/download` mints a fresh URL.
+         *     - **Parsed-data** types — `details`, `history`, `shareholders`, `ubo`. The webhook body's `data` is the response of the matching v1 endpoint, and its top-level `links` point at those endpoints.
+         *     - **Document** types — every `doc_*` value. The webhook body's `data.url` is a 7-day presigned URL to the PDF, so the customer can fetch the file directly without a follow-up API call. After expiry, `GET /v1/companies/{eu_id}/documents/download` mints a fresh URL.
          *
          *     **Coverage is not uniform across types.** German company law lets the smallest GmbH / UG (haftungsbeschränkt) replace the Articles of Association (Gesellschaftsvertrag / Satzung / Statut — the name varies by legal form) and the Liste der Gesellschafter with a single **Musterprotokoll** (model protocol) at founding. firmendata handles this asymmetrically by intent:
          *
@@ -7576,14 +7949,14 @@ export interface components {
          *
          *     | Value | What it tracks |
          *     |---|---|
-         *     | `details` | Current company snapshot — identity, registered address, current board, share capital, and lifecycle status. The webhook body's `data.links.company_detail` resolves to `GET /v1/companies/{eu_id}` for the full parsed JSON. Available for companies of every country. DE fires on a newer Handelsregister entry, GB on a newer Companies House filing of any category, every other country on a newer last register entry in the register data firmendata keeps current. |
-         *     | `history` | Chronological register history — every recorded change to company name (firma), seat (Sitz), capital, board, business purpose, etc. The webhook body's `data.links.company_history` resolves to `GET /v1/companies/{eu_id}/history` for the full parsed timeline. Available for companies of every country. Outside Germany the history is the legal-status timeline only (insolvency, liquidation, dissolution), and the subscription fires on a new legal-status event. |
+         *     | `details` | Current company snapshot — identity, registered address, current board, share capital, and lifecycle status. The webhook body's `data` is the full `GET /v1/companies/{eu_id}` response (`WebhookBody`); `links.company_detail` points at that endpoint. Available for companies of every country. DE fires on a newer Handelsregister entry, GB on a newer Companies House filing of any category, every other country on a newer last register entry in the register data firmendata keeps current. |
+         *     | `history` | Chronological register history — every recorded change to company name (firma), seat (Sitz), capital, board, business purpose, etc. The webhook body's `data` is the full `GET /v1/companies/{eu_id}/history` response; `links.company_history` points at that endpoint. Available for companies of every country. Outside Germany the history is the legal-status timeline only (insolvency, liquidation, dissolution), and the subscription fires on a new legal-status event. |
          *     | `shareholders` | Cap table — primarily from the **Liste der Gesellschafter** (list of shareholders), filed by GmbH and UG (haftungsbeschränkt). **Auto-fallback to Musterprotokoll:** companies founded via the simplified procedure under §2 Abs. 1a GmbHG do not file a separate Liste — their **Musterprotokoll** (model protocol) names the founders and their share allocations directly. firmendata handles this transparently: when no Liste has been filed, the `shareholders` subscription derives the cap table from the Musterprotokoll instead. So `shareholders` is the right subscription for cap-table updates regardless of which document the company filed. The webhook body links to `GET /v1/companies/{eu_id}/shareholders` for the parsed cap table. Also available for Swiss (CH) GmbH / Sàrl / Sagl companies, whose cap table is replayed from Swiss Official Gazette of Commerce publications (fires on a newer replayed publication). Not available for other countries (UK owners: `ubo`). |
          *     | `ubo` | Beneficial owners (**wirtschaftlich Berechtigte**) — natural persons who ultimately own or control the company, derived by walking the Gesellschafter graph. Each dispatch refreshes the cap-table document for **every** German GmbH/UG in the ownership chain (root and parents), not just the root, and fires when **any** chain member's Liste der Gesellschafter (or Musterprotokoll fallback) gets a newer publish date. The webhook body carries the full UBO report (graph, `beneficial_owners`, `potential_beneficial_owners`, `coverage` with `reason`) plus a per-node `chain` breakdown (`eu_id`, `depth`, refresh `status`, latest `publish_date`).  `coverage.status="partial"` means one or more unresolved branches carry effective share above 25 % at the root and could hide a UBO — `potential_beneficial_owners` lists those entities (foreign holdings, unlisted parents, depth-capped branches) with their summed effective share so KYC consumers can decide whether to escalate. `coverage.status="available"` with `has_unresolved_branches=true` means unresolved branches exist but are immaterial (combined share below the threshold or isolated by sub-threshold control links).  Transient per-node failures (e.g. `documents_temporarily_unavailable`, `platform_unavailable`) delay notification until the next successful check; the next cadence retries. Other per-node outcomes (e.g. `file_unavailable`, `skipped_not_applicable` for non-GmbH chain members) are surfaced in the chain breakdown but do **not** block delivery — the rest of the chain still ships.  **UK (GB) companies:** the owners are the persons with significant control (PSC). Each dispatch re-reads the company from Companies House and fires on a newer PSC notification, cessation or change anywhere in the UK ownership chain; the body carries the UBO report and `max_publish_date` (no `chain` breakdown). Not available for other countries. |
-         *     | `doc_articles_of_association` | **Articles of association** document — Germany's constitutional company document, called **Gesellschaftsvertrag** (GmbH, KG, OHG, GbR), **Satzung** (AG, KGaA, eG, Verein), or **Statut** (some specific forms) depending on legal form. Each is the constitutional document for its legal form.  Webhook body's `data.download.url` is a 7-day presigned URL to the PDF — the customer can fetch the file directly without a follow-up API call. After the URL expires, `GET /v1/companies/{eu_id}/documents/download?file_type=articles_of_association` mints a fresh one.  **Not all companies have one.** Companies founded via the simplified procedure under §2 Abs. 1a GmbHG file a **Musterprotokoll** in its place — subscribe to `doc_model_protocol` for those. |
-         *     | `doc_company_registration` | **Initial company registration filing (Anmeldung zur Eintragung)** — the notarial document submitted to register the company. Webhook body carries a 7-day presigned download URL (`data.download.url`). Available for any newly-registered company; fires when a new Anmeldung is filed. |
-         *     | `doc_model_protocol` | **Model protocol document (Musterprotokoll)** — the simplified notarial founding deed for small GmbH and UG (haftungsbeschränkt) companies under §2 Abs. 1a GmbHG. Legally substitutes for **both** the Articles of Association and the Liste der Gesellschafter for these companies. The Musterprotokoll itself names the founders, their share allocations, and the basic company terms in a single document.  Webhook body carries a 7-day presigned download URL (`data.download.url`). Only companies founded via the simplified procedure have one; for everyone else this subscription reports `scrape_failed_file_not_found`. For **cap-table changes** — regardless of which document was filed — subscribe to `shareholders` instead (it auto-falls-back to the Musterprotokoll when no Liste has been filed). |
-         *     | `doc_shareholder_list` | **Liste der Gesellschafter** document — the standalone shareholder-list filing. Webhook body carries a 7-day presigned download URL (`data.download.url`).  Distinct from the parsed `shareholders` subscription: this tracks the **document itself** with no Musterprotokoll fallback, so a Musterprotokoll-only GmbH (founded under §2 Abs. 1a GmbHG) reports `scrape_failed_file_not_found` until they file a real Liste. For parsed cap-table updates that work for any GmbH/UG, subscribe to `shareholders` instead. |
+         *     | `doc_articles_of_association` | **Articles of association** document — Germany's constitutional company document, called **Gesellschaftsvertrag** (GmbH, KG, OHG, GbR), **Satzung** (AG, KGaA, eG, Verein), or **Statut** (some specific forms) depending on legal form. Each is the constitutional document for its legal form.  The webhook body's `data.url` is a 7-day presigned URL to the PDF — the customer can fetch the file directly without a follow-up API call. After the URL expires, `GET /v1/companies/{eu_id}/documents/download?file_type=articles_of_association` mints a fresh one.  **Not all companies have one.** Companies founded via the simplified procedure under §2 Abs. 1a GmbHG file a **Musterprotokoll** in its place — subscribe to `doc_model_protocol` for those. |
+         *     | `doc_company_registration` | **Initial company registration filing (Anmeldung zur Eintragung)** — the notarial document submitted to register the company. Webhook body carries a 7-day presigned download URL (`data.url`, see `WebhookDocumentDownload`). Available for any newly-registered company; fires when a new Anmeldung is filed. |
+         *     | `doc_model_protocol` | **Model protocol document (Musterprotokoll)** — the simplified notarial founding deed for small GmbH and UG (haftungsbeschränkt) companies under §2 Abs. 1a GmbHG. Legally substitutes for **both** the Articles of Association and the Liste der Gesellschafter for these companies. The Musterprotokoll itself names the founders, their share allocations, and the basic company terms in a single document.  Webhook body carries a 7-day presigned download URL (`data.url`). Only companies founded via the simplified procedure have one; for everyone else this subscription reports `scrape_failed_file_not_found`. For **cap-table changes** — regardless of which document was filed — subscribe to `shareholders` instead (it auto-falls-back to the Musterprotokoll when no Liste has been filed). |
+         *     | `doc_shareholder_list` | **Liste der Gesellschafter** document — the standalone shareholder-list filing. Webhook body carries a 7-day presigned download URL (`data.url`).  Distinct from the parsed `shareholders` subscription: this tracks the **document itself** with no Musterprotokoll fallback, so a Musterprotokoll-only GmbH (founded under §2 Abs. 1a GmbHG) reports `scrape_failed_file_not_found` until they file a real Liste. For parsed cap-table updates that work for any GmbH/UG, subscribe to `shareholders` instead. |
          * @enum {string}
          */
         SubscriptionType: "details" | "history" | "shareholders" | "ubo" | "doc_articles_of_association" | "doc_company_registration" | "doc_model_protocol" | "doc_shareholder_list";
@@ -7612,7 +7985,7 @@ export interface components {
              * Reason
              * @description Customer-safe one-sentence explanation of the coverage state when it's not the trivial `available`-with-nothing-to-explain case. For `partial`, names the top unresolved branches and their combined effective share so KYC consumers can decide whether to escalate. `null` only for the trivial `available` case.
              */
-            reason?: string | null;
+            reason: string | null;
             /**
              * Status
              * @description Coverage status. `available`: chain fully resolved to natural persons, or German unresolved branches sum to ≤25 % effective share and cannot hide a beneficial owner. For UK companies, all control branches must be resolved with no protected or unidentified person with significant control. `partial`: an unresolved branch could hide a beneficial owner, or a UK person with significant control is protected or unidentified; `not_applicable`: legal form does not file a Gesellschafterliste, the company is Austrian (no shareholder data yet), or Irish (the beneficial-ownership register is closed to the public), or Spanish (beneficial owners are not public), or a UK company is exempt from keeping a register of persons with significant control; `not_filed`: filing expected but not yet received (for a UK company: no current person with significant control on file).
@@ -7637,12 +8010,12 @@ export interface components {
              * Share Band
              * @description UK (GB) companies only: the share band Companies House reports for this link — `25-50`, `50-75` or `75-100` (more than the lower and at most the upper per cent), `over-25` for an overseas entity's "more than 25 %". `null` when control is not held through shares (voting rights, board appointments or influence only) and for companies outside the UK.
              */
-            share_band?: ("25-50" | "50-75" | "75-100" | "over-25") | null;
+            share_band: ("25-50" | "50-75" | "75-100" | "over-25") | null;
             /**
              * Share Percent
              * @description Direct share percentage in [0, 100] from source to target, or `null` when the underlying filing didn't report a percentage. For UK (GB) companies, the lower bound of the share band filed (more than 25 % → 25, 50–75 % → 50, 75–100 % → 75); read `share_band` for the band itself.
              */
-            share_percent?: number | null;
+            share_percent: number | null;
             /**
              * Source Id
              * @description `UboNode.id` of the shareholder (the owner).
@@ -7663,12 +8036,12 @@ export interface components {
              * Edges
              * @description Directed `source → target` ownership edges.
              */
-            edges?: components["schemas"]["UboEdge"][];
+            edges: components["schemas"]["UboEdge"][];
             /**
              * Nodes
              * @description All nodes in the graph (root included).
              */
-            nodes?: components["schemas"]["UboNode"][];
+            nodes: components["schemas"]["UboNode"][];
             /**
              * Object
              * @description Discriminator. Always `ubo_graph`.
@@ -7691,7 +8064,7 @@ export interface components {
              * Eu Id
              * @description firmendata company identifier when `node_type=company`, otherwise `null`.
              */
-            eu_id?: string | null;
+            eu_id: string | null;
             /**
              * Id
              * @description Stable identifier for this node within the response. Use it to match the `source_id` / `target_id` references on edges.
@@ -7723,14 +8096,14 @@ export interface components {
              */
             object: "ubo_node";
             /** @description Organisation details. Populated for `company` and `organization_unresolved` nodes. */
-            organization?: components["schemas"]["OrganizationRef"] | null;
+            organization: components["schemas"]["OrganizationRef"] | null;
             /** @description Natural-person details when `node_type=person`. */
-            person?: components["schemas"]["Person"] | null;
+            person: components["schemas"]["Person"] | null;
             /**
              * Unresolved Reason
              * @description Why the chain terminated at this node. `null` when `is_unresolved=false`. `foreign_org`: ownership records referenced an organisation outside the report's country; foreign chains are not followed. `unlisted_org`: ownership records referenced an organisation we couldn't match to a known `eu_id`. `cap_table_not_filed`: company is known but no ownership records are available. `max_depth_reached`: recursion hit the depth cap; the chain may continue further upstream.
              */
-            unresolved_reason?: ("foreign_org" | "unlisted_org" | "cap_table_not_filed" | "max_depth_reached") | null;
+            unresolved_reason: ("foreign_org" | "unlisted_org" | "cap_table_not_filed" | "max_depth_reached") | null;
         };
         /**
          * UboReport
@@ -7741,7 +8114,7 @@ export interface components {
              * Beneficial Owners
              * @description Natural persons holding more than 25 % of the root, or UK persons with significant control through banded holdings or control rights, ordered by effective share descending. Empty when no person qualifies or when coverage is `not_filed`/`not_applicable`. When `coverage.status == "partial"`, each listed person's `effective_share_percent` is a **lower bound** — they could also own shares hidden behind unresolved branches.
              */
-            beneficial_owners?: components["schemas"]["BeneficialOwner"][];
+            beneficial_owners: components["schemas"]["BeneficialOwner"][];
             /** @description Coverage status for this company. */
             coverage: components["schemas"]["UboCoverage"];
             /**
@@ -7770,7 +8143,7 @@ export interface components {
              * Potential Beneficial Owners
              * @description Unresolved organisations whose summed effective share at the root crosses 25 %, or UK controlling organisations whose ownership records could not be followed. The natural person(s) controlling each entity are candidate UBOs — we just couldn't trace past the entity ourselves. Sorted by effective share descending. Always empty when `coverage.status` is `available` (no organisation crossed the threshold) or `not_filed`/`not_applicable`. Same-organisation dedup across multiple chain positions is by `(name, registered_seat, country_code)`.
              */
-            potential_beneficial_owners?: components["schemas"]["PotentialBeneficialOwner"][];
+            potential_beneficial_owners: components["schemas"]["PotentialBeneficialOwner"][];
         };
         /**
          * UkFilingStatusBlock
@@ -7788,97 +8161,97 @@ export interface components {
              * @description Day of the month on which the company's financial year ends (1–31).
              * @example 31
              */
-            accounting_reference_day?: number | null;
+            accounting_reference_day: number | null;
             /**
              * Accounting Reference Month
              * @description Month in which the company's financial year ends (1–12).
              * @example 12
              */
-            accounting_reference_month?: number | null;
+            accounting_reference_month: number | null;
             /**
              * Accounts Category
              * @description Category of the latest accounts as the register states it, upper case, e.g. `DORMANT`, `MICRO ENTITY`, `TOTAL EXEMPTION FULL`, `SMALL`, `UNAUDITED ABRIDGED`, `FULL`, `GROUP`, `AUDIT EXEMPTION SUBSIDIARY`, `NO ACCOUNTS FILED`. `null` when not stated.
              * @example MICRO ENTITY
              */
-            accounts_category?: string | null;
+            accounts_category: string | null;
             /**
              * Accounts Last Made Up To
              * @description End of the period covered by the latest filed accounts.
              */
-            accounts_last_made_up_to?: string | null;
+            accounts_last_made_up_to: string | null;
             /**
              * Accounts Next Due
              * @description Date by which the next accounts must be filed.
              */
-            accounts_next_due?: string | null;
+            accounts_next_due: string | null;
             /**
              * Accounts Overdue
              * @description `true` when `accounts_next_due` is before today and the company is not dissolved. `false` for a dissolved company. `null` when no due date is known.
              */
-            accounts_overdue?: boolean | null;
+            accounts_overdue: boolean | null;
             /**
              * Charges Outstanding
              * @description Number of those charges still outstanding.
              */
-            charges_outstanding?: number | null;
+            charges_outstanding: number | null;
             /**
              * Charges Part Satisfied
              * @description Number of those charges partly satisfied.
              */
-            charges_part_satisfied?: number | null;
+            charges_part_satisfied: number | null;
             /**
              * Charges Satisfied
              * @description Number of those charges fully satisfied.
              */
-            charges_satisfied?: number | null;
+            charges_satisfied: number | null;
             /**
              * Charges Total
              * @description Number of charges (mortgages) registered against the company.
              */
-            charges_total?: number | null;
+            charges_total: number | null;
             /**
              * Confirmation Statement Last Made Up To
              * @description Date the latest confirmation statement was made up to.
              */
-            confirmation_statement_last_made_up_to?: string | null;
+            confirmation_statement_last_made_up_to: string | null;
             /**
              * Confirmation Statement Next Due
              * @description Date by which the next confirmation statement must be filed.
              */
-            confirmation_statement_next_due?: string | null;
+            confirmation_statement_next_due: string | null;
             /**
              * Confirmation Statement Overdue
              * @description `true` when `confirmation_statement_next_due` is before today and the company is not dissolved. `false` for a dissolved company. `null` when no due date is known.
              */
-            confirmation_statement_overdue?: boolean | null;
+            confirmation_statement_overdue: boolean | null;
             /**
              * Country Of Origin
              * @description Country in which the company was incorporated, upper case: `UNITED KINGDOM` for a UK company, the home country for an overseas company registered in the UK.
              * @example UNITED KINGDOM
              */
-            country_of_origin?: string | null;
+            country_of_origin: string | null;
             /**
              * Data As Of
              * @description Date of the register data the block was read from.
              */
-            data_as_of?: string | null;
+            data_as_of: string | null;
             /**
              * Dormant
              * @description `true` when the latest accounts were filed as dormant (`accounts_category` is `DORMANT`), `false` for any other category, `null` when the category is not stated.
              */
-            dormant?: boolean | null;
+            dormant: boolean | null;
             /**
              * General Partners
              * @description Number of general partners (limited partnerships only).
              */
-            general_partners?: number | null;
+            general_partners: number | null;
             /** @description Home jurisdiction of a company incorporated outside the UK (an overseas entity, or the UK establishment of an overseas company), read from `country_of_origin`. `null` for a company incorporated in the UK. */
-            jurisdiction?: components["schemas"]["UkJurisdiction"] | null;
+            jurisdiction: components["schemas"]["UkJurisdiction"] | null;
             /**
              * Limited Partners
              * @description Number of limited partners (limited partnerships only).
              */
-            limited_partners?: number | null;
+            limited_partners: number | null;
             /**
              * Object
              * @description Discriminator. Always `uk_filing_status`.
@@ -7891,7 +8264,7 @@ export interface components {
              * @description Country of the registered office as the register states it, upper case.
              * @example ENGLAND
              */
-            registered_office_country?: string | null;
+            registered_office_country: string | null;
         };
         /**
          * UkJurisdiction
@@ -7904,7 +8277,7 @@ export interface components {
              * @description ISO 3166-1 alpha-2 code of the home jurisdiction, the value the search filter `jurisdiction` takes. `null` when the stated origin names no single current country (for example the Channel Islands as a whole).
              * @example JE
              */
-            code?: string | null;
+            code: string | null;
             /**
              * Name
              * @description Display name of the home jurisdiction. A US state is named with its country.
@@ -7939,6 +8312,112 @@ export interface components {
             valid: boolean | null;
         };
         /**
+         * WebhookBody
+         * @description The JSON body of every subscription notification. Async (poll-only) subscriptions store the same body as the event's `request_body`.
+         *
+         *     Read `event_type` (or the `X-Firmendata-Event-Type` header) to know which shape `data` has:
+         *
+         *     | `event_type` | `data` |
+         *     |---|---|
+         *     | `details.updated` | `CompanyDetail` (= `GET /v1/companies/{eu_id}`) |
+         *     | `history.updated` | `CompanyHistory` (= `.../history`) |
+         *     | `shareholders.updated` | `ShareholdersReport` (= `.../shareholders`) |
+         *     | `ubo.updated` | `WebhookUboData` (= `.../ubo` plus `max_publish_date`, `chain`) |
+         *     | `doc_*.updated` | `WebhookDocumentDownload` (`url`, `expires_at`, `file_id`, `file_type`, `fetched_at`) |
+         *
+         *     A test delivery differs from a real one only by the extra `_meta` key; ignore unknown keys and the same receiver handles both. New keys may be added; existing ones keep their meaning.
+         */
+        WebhookBody: {
+            _meta?: components["schemas"]["WebhookTestMeta"];
+            /** @description The new data; its shape follows `event_type` (see the table above). */
+            data: components["schemas"]["CompanyDetail"] | components["schemas"]["CompanyHistory"] | components["schemas"]["ShareholdersReport"] | components["schemas"]["WebhookUboData"] | components["schemas"]["WebhookDocumentDownload"] | components["schemas"]["WebhookSparseData"];
+            /**
+             * Format: date-time
+             * @description When the body was built (UTC).
+             */
+            delivered_at: string;
+            /** @description firmendata company identifier of the subscribed company. */
+            eu_id: string;
+            /**
+             * Format: uuid
+             * @description Id of this delivery, equal to the `X-Firmendata-Delivery-Id` header and to `event_id` in `GET /v1/subscriptions/{subscription_id}/events`. A retry repeats it: deduplicate on it.
+             */
+            event_id: string;
+            /**
+             * @description `<subscription_type>.updated`, also sent as the `X-Firmendata-Event-Type` header.
+             * @enum {string}
+             */
+            event_type: "details.updated" | "history.updated" | "shareholders.updated" | "ubo.updated" | "doc_articles_of_association.updated" | "doc_company_registration.updated" | "doc_model_protocol.updated" | "doc_shareholder_list.updated";
+            /** @description `true` on the first delivery of a subscription: a snapshot of the current state, not a change. `false` afterwards (and in test deliveries). */
+            is_initial: boolean;
+            links: components["schemas"]["WebhookLinks"];
+            /**
+             * Format: date
+             * @description Date of the register entry or document that triggered the delivery. Several changes on one day are one delivery.
+             */
+            publish_date: string | null;
+            /** @description The subscription that fired (a random UUID in test deliveries). */
+            subscription_id: string;
+            summary: components["schemas"]["WebhookSummary"];
+        };
+        /**
+         * WebhookDocumentDownload
+         * @description `data` of a `doc_*` delivery: where to fetch the new register document. Fields are `null` when the file could not be signed at delivery time; use `links.<name>_download` then.
+         */
+        WebhookDocumentDownload: {
+            /**
+             * Format: date-time
+             * @description When `url` stops working (UTC).
+             */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description When firmendata last fetched the file from the register (UTC).
+             */
+            fetched_at: string | null;
+            /** @description Id of the file, usable as `file_id` on `GET /v1/companies/{eu_id}/documents/download`. */
+            file_id: string | null;
+            /** @description Document type, as in `GET /v1/companies/{eu_id}/documents`. */
+            file_type: ("articles_of_association" | "company_registration" | "model_protocol" | "shareholder_list") | null;
+            /**
+             * Format: uri
+             * @description Presigned download URL of the PDF, valid for 7 days; no API key needed. In a test delivery it is the v1 `documents/download` URL instead.
+             */
+            url: string | null;
+        };
+        /**
+         * WebhookLinks
+         * @description Absolute v1 API URLs for following up on the change (calling them needs your API key and costs what the endpoint costs). The keys depend on the subscription type:
+         *
+         *     | `subscription_type` | keys |
+         *     |---|---|
+         *     | `details` | `company_detail` |
+         *     | `history` | `company_history`, `register_extract_chronological_download` |
+         *     | `shareholders` | `company_shareholders`, `shareholder_list_download` |
+         *     | `ubo` | `company_ubo` |
+         *     | `doc_<name>` | `<name>_download`, e.g. `articles_of_association_download` (mints a fresh download URL once `data.url` has expired) |
+         */
+        WebhookLinks: {
+            [key: string]: string;
+        };
+        /**
+         * WebhookSparseData
+         * @description Placeholder `data` of a parsed-data type. A **test** delivery sends `{"eu_id": ...}` unless you already subscribe to that type for that company (the test is free and does not hand out data). A real delivery sends `{}` in the rare case the data could not be built; fetch it from `links` then.
+         */
+        WebhookSparseData: {
+            eu_id?: string;
+        };
+        /**
+         * WebhookSummary
+         * @description One-line description of the change, in German and English, for logs or a notification text.
+         */
+        WebhookSummary: {
+            /** @description German text. */
+            de: string;
+            /** @description English text. */
+            en: string;
+        };
+        /**
          * WebhookTestAttempt
          * @description One outbound POST inside a webhook test run.
          *
@@ -7963,12 +8442,12 @@ export interface components {
              * Error
              * @description Short error string when the attempt did not succeed.
              */
-            error?: string | null;
+            error: string | null;
             /**
              * Http Status
              * @description HTTP status returned by the receiver, or `null` on transport failure.
              */
-            http_status?: number | null;
+            http_status: number | null;
             /**
              * Object
              * @description Discriminator. Always `webhook_test_attempt`.
@@ -7980,7 +8459,7 @@ export interface components {
              * Response Excerpt
              * @description First ~512 chars of the receiver's response body.
              */
-            response_excerpt?: string | null;
+            response_excerpt: string | null;
             /**
              * Sent Signature Header
              * @description `X-Firmendata-Signature` header value sent on this attempt.
@@ -8010,6 +8489,49 @@ export interface components {
          */
         WebhookTestDeliveryScenario: "success" | "retry_delivery" | "bad_signature" | "stale_timestamp";
         /**
+         * WebhookTestMeta
+         * @description Present only on deliveries from `POST /v1/subscriptions/test`.
+         */
+        WebhookTestMeta: {
+            /** @constant */
+            test: true;
+        };
+        /**
+         * WebhookUboChainNode
+         * @description How the check of one company in the ownership chain went (German `ubo` deliveries).
+         */
+        WebhookUboChainNode: {
+            /** @description Hops from the subscribed company (0 = itself). */
+            depth: number;
+            /** @description Short reason when `status` is not `success`. */
+            error_detail: string | null;
+            /** @description Company checked. */
+            eu_id: string;
+            /**
+             * Format: date
+             * @description Publish date of the company's latest shareholder list.
+             */
+            publish_date: string | null;
+            /**
+             * @description `success`, or why the company's shareholder list could not be refreshed. Only non-transient outcomes reach a delivery (`file_unavailable`, `skipped_not_applicable` for a company without a shareholder list, ...); transient ones postpone the delivery to the next check.
+             * @enum {string}
+             */
+            status: "success" | "skipped_disabled" | "skipped_not_applicable" | "documents_temporarily_unavailable" | "file_unavailable" | "company_unavailable" | "platform_unavailable" | "parser_error" | "unknown_error";
+        };
+        /**
+         * WebhookUboData
+         * @description `data` of a `ubo` delivery: the `GET /v1/companies/{eu_id}/ubo` response plus `max_publish_date` and, for German companies, the per-company `chain` breakdown.
+         */
+        WebhookUboData: components["schemas"]["UboReport"] & {
+            /** @description One entry per company checked (German companies only; absent for GB). */
+            chain?: components["schemas"]["WebhookUboChainNode"][];
+            /**
+             * Format: date
+             * @description Newest publish date across the chain; the delivery's `publish_date`.
+             */
+            max_publish_date: string | null;
+        };
+        /**
          * WebsiteEntry
          * @description One of a company's websites. Companies can operate several domains.
          */
@@ -8023,7 +8545,7 @@ export interface components {
              * Impressum Url
              * @description URL of the site's Impressum page.
              */
-            impressum_url?: string | null;
+            impressum_url: string | null;
             /**
              * Is Primary
              * @description Whether this is the company's primary website.
@@ -8059,7 +8581,7 @@ export interface components {
              * Description
              * @description Human-readable description of the WZ 2025 code.
              */
-            description?: string | null;
+            description: string | null;
             /**
              * Object
              * @description Discriminator. Always `wz_2025_score`.
@@ -8071,35 +8593,35 @@ export interface components {
              * Other Classifications
              * @description Other classification versions in NACE Rev. 2.1, WZ 2008, NACE Rev. 2, ISIC Rev. 4 order. Conversions start from the originally recorded code when available, otherwise the canonical WZ 2025 code.
              */
-            other_classifications?: components["schemas"]["ClassificationRepresentation"][];
+            other_classifications: components["schemas"]["ClassificationRepresentation"][];
             /** @description Irish companies only: the register's own NACE Rev. 2 class (declared, or derived from the register's older Rev. 1.1 code). `code` stays the internal WZ 2025 conversion. Null for section-only, ambiguous or missing codes and for other countries. */
-            register_industry?: components["schemas"]["RegisterIndustry"] | null;
+            register_industry: components["schemas"]["RegisterIndustry"] | null;
             /**
              * Score
              * @description Confidence score for this code, from 0 (none) to 1 (certain), rounded to three decimals. Meaningful for ranking a company's candidate codes against each other; not calibrated as a probability.
              * @example 0.157
              */
-            score?: number | null;
+            score: number | null;
             /**
              * Section
              * @description WZ 2025 section letter (e.g. `J` for Information and communication).
              */
-            section?: string | null;
+            section: string | null;
             /**
              * Source Classification
              * @description Classification version the code was originally recorded in, when different from canonical WZ 2025: WZ 2008, NACE Rev. 2, NACE Rev. 2.1 or ÖNACE 2025, Austria's official national version of NACE Rev. 2.1, for Austrian companies; UK SIC 2007, the company's own declaration, for UK companies (published as declared; `source_title` is null for it); or CNAE-2009 / CNAE-2025, Spain's national versions of NACE Rev. 2 / Rev. 2.1, as stated in a Spanish company's object (`source_title` is null for them).
              */
-            source_classification?: ("wz_2008" | "nace_rev_2" | "nace_rev_2_1" | "oenace_2025" | "uk_sic_2007" | "cnae_2009" | "cnae_2025") | null;
+            source_classification: ("wz_2008" | "nace_rev_2" | "nace_rev_2_1" | "oenace_2025" | "uk_sic_2007" | "cnae_2009" | "cnae_2025") | null;
             /**
              * Source Code
              * @description The code as originally recorded in that version.
              */
-            source_code?: string | null;
+            source_code: string | null;
             /**
              * Source Title
              * @description Official English title of the originally recorded code, falling back to German when unavailable.
              */
-            source_title?: string | null;
+            source_title: string | null;
         };
     };
     responses: never;
@@ -8127,10 +8649,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "balance": 2350,
+                     *       "free_monthly": 640,
+                     *       "free_monthly_allowance": 800,
+                     *       "next_free_reset": "2027-01-01T00:00:00Z",
+                     *       "object": "credit_balance",
+                     *       "purchased": 1710,
+                     *       "spent_last_7_days": 185
+                     *     }
+                     */
                     "application/json": components["schemas"]["CreditBalance"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8141,7 +8674,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -8169,7 +8702,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -8189,7 +8722,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -8208,7 +8741,7 @@ export interface operations {
                 /** @description Maximum number of suggestions to return. Hard upper bound is 25. */
                 limit?: number;
                 /** @description Restrict all suggestions to one country's company register, as an ISO 3166-1 alpha-2 code from the list of allowed values. Case-insensitive, and country names are accepted as in `/companies/search`; omitted searches all countries. */
-                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO") | null;
+                country?: ("DE" | "CH" | "AT" | "GB" | "IE" | "ES" | "PL" | "CZ" | "BE" | "LV" | "DK" | "NO" | "EE") | null;
                 /** @description When `true`, search the German company registers live for the keyword and include any companies not yet known to firmendata, so newly founded companies appear in the suggestions of this same response. Not run when `country` is set to a country other than DE. Adds upstream latency (typically a few seconds) and a higher credit cost. Refresh failures never fail the request — `freshness.realtime_fetching_status` reports the outcome and the local suggestions are returned regardless. */
                 fetch_realtime?: boolean;
             };
@@ -8226,10 +8759,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "company_number": null,
+                     *           "country_code": "DE",
+                     *           "display_name": "Siemens",
+                     *           "eu_id": "DED2601V.HRB6684",
+                     *           "legal_name": "Siemens Aktiengesellschaft",
+                     *           "object": "autocomplete_hit",
+                     *           "register_canton": null,
+                     *           "register_court": "München",
+                     *           "register_number": 6684,
+                     *           "register_type": "HRB",
+                     *           "registered_seat": "München",
+                     *           "uid": null
+                     *         }
+                     *       ],
+                     *       "filters_echo": {
+                     *         "q": "siemens"
+                     *       },
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-09T02:10:44Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "realtime_fetching_disabled"
+                     *       },
+                     *       "object": "list",
+                     *       "pagination": {
+                     *         "has_more": true,
+                     *         "next_cursor": "c_b2ZmOjEw.Xk3vR9aQp2c",
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": null,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AutocompleteResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Only when credentials were sent and are not valid: an `Authorization` header with an invalid, revoked or expired key (deliberately not downgraded to keyless access), or `fetch_realtime=true` without a key. A call without an `Authorization` header never gets `401`. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8237,10 +8807,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "instance": "/v1/companies/DEF1103R.HRB279792B",
-                     *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "detail": "The supplied API key is invalid, revoked or expired. Omit the `Authorization` header entirely to use the free keyless tier.",
+                     *       "instance": "/v1/companies/autocomplete",
+                     *       "message": "The supplied API key is invalid, revoked or expired. Omit the `Authorization` header entirely to use the free keyless tier.",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -8275,7 +8845,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -8303,7 +8873,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -8323,7 +8893,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -8442,7 +9012,7 @@ export interface operations {
                 membership?: components["schemas"]["Membership"][] | null;
                 /** @description Exact LEI (ISO 17442), matched against the company's active LEI record. Case-insensitive. */
                 lei_code?: string | null;
-                /** @description Exact VAT identification number. German USt-IdNr and Austrian UIDs (ATU…) are accepted. Case-insensitive. */
+                /** @description Exact VAT identification number. German USt-IdNr and Austrian UIDs (ATU…) are accepted. Case-insensitive. Also accepted as `ust_id_nr`, the name of the field in company responses. */
                 ust_idnr?: string | null;
                 /** @description Restrict to companies with (`true`) or without (`false`) a known website. */
                 has_website?: boolean | null;
@@ -8483,6 +9053,8 @@ export interface operations {
                 region?: components["schemas"]["RegionCode"][] | null;
                 /** @description Cross-country legal form category: `limited_company` selects GmbH, UG, Ltd, s.r.o., sp. z o.o. and every other limited company, each by its own legal form. Multi-valued (OR). With `rechtsform` the two must overlap and only the forms in both are searched; with `country` the category must exist there (else `422`). */
                 legal_form_category?: components["schemas"]["LegalFormCategory"][] | null;
+                /** @description Same filter as `ust_idnr`, spelled like the `ust_id_nr` field of company responses. Pass either name; both with different values is a `422`. */
+                ust_id_nr?: string | null;
             };
             header?: never;
             path?: never;
@@ -8498,10 +9070,75 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "address": {
+                     *             "city": "München",
+                     *             "country_code": "DE",
+                     *             "federal_state": "Bayern",
+                     *             "formatted_display": "Werner-von-Siemens-Straße 1, 80333 München",
+                     *             "house_number": "1",
+                     *             "latitude": 48.1437,
+                     *             "longitude": 11.5741,
+                     *             "object": "address",
+                     *             "postal_code": "80333",
+                     *             "street": "Werner-von-Siemens-Straße"
+                     *           },
+                     *           "company_number": null,
+                     *           "country_code": "DE",
+                     *           "cpv_award_codes": [],
+                     *           "display_name": "Siemens",
+                     *           "employee_count": 312000,
+                     *           "employee_count_year": 2024,
+                     *           "eu_id": "DED2601V.HRB6684",
+                     *           "financial_year": 2024,
+                     *           "founded_at": "1847-10-12",
+                     *           "is_branch": false,
+                     *           "legal_name": "Siemens Aktiengesellschaft",
+                     *           "legal_status": "active",
+                     *           "object": "search_hit",
+                     *           "profit": 9040000000,
+                     *           "profit_year": 2024,
+                     *           "register_canton": null,
+                     *           "register_court": "München",
+                     *           "register_number": 6684,
+                     *           "register_type": "HRB",
+                     *           "registered_seat": "München",
+                     *           "revenue": 75930000000,
+                     *           "revenue_year": 2024,
+                     *           "total_assets": 145000000000,
+                     *           "total_assets_year": 2024,
+                     *           "uid": null,
+                     *           "website": "https://www.siemens.com"
+                     *         }
+                     *       ],
+                     *       "execution_time_ms": 42,
+                     *       "filters_echo": {
+                     *         "company_name": "siemens",
+                     *         "sort_direction": "desc"
+                     *       },
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-09T02:10:44Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "realtime_fetching_disabled"
+                     *       },
+                     *       "object": "list",
+                     *       "pagination": {
+                     *         "has_more": true,
+                     *         "next_cursor": "c_b2ZmOjEw.Xk3vR9aQp2c",
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": 214,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SearchResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8512,7 +9149,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -8547,7 +9184,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -8575,7 +9212,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -8595,7 +9232,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -8617,7 +9254,7 @@ export interface operations {
                      *       "detail": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
                      *       "instance": "/v1/companies/search",
                      *       "message": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 503,
                      *       "title": "Service Unavailable.",
                      *       "type": "https://api.firmendata.com/problems/service-unavailable"
@@ -8636,7 +9273,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description firmendata company identifier (also referred to as `eu_id`). A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
             };
             cookie?: never;
@@ -8651,10 +9288,171 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "address": {
+                     *         "city": "München",
+                     *         "country_code": "DE",
+                     *         "federal_state": "Bayern",
+                     *         "formatted_display": "Werner-von-Siemens-Straße 1, 80333 München",
+                     *         "house_number": "1",
+                     *         "latitude": 48.1437,
+                     *         "longitude": 11.5741,
+                     *         "object": "address",
+                     *         "postal_code": "80333",
+                     *         "street": "Werner-von-Siemens-Straße"
+                     *       },
+                     *       "ai_insights": null,
+                     *       "attribution": null,
+                     *       "auditors": [],
+                     *       "authorised_signatories": [],
+                     *       "be_register": null,
+                     *       "business_info": null,
+                     *       "business_purpose": "Herstellung, Vertrieb und Erbringung von Produkten, Systemen, Anlagen und Dienstleistungen auf den Gebieten der Elektrotechnik und Elektronik sowie verwandter Technologien.",
+                     *       "charity": null,
+                     *       "company_number": null,
+                     *       "contact": {
+                     *         "direct_marketing_notice": null,
+                     *         "impressum_url": null,
+                     *         "object": "company_contact",
+                     *         "phones": [],
+                     *         "primary_email": null,
+                     *         "social_profiles": [],
+                     *         "website": "https://www.siemens.com",
+                     *         "websites": [
+                     *           {
+                     *             "domain": "siemens.com",
+                     *             "impressum_url": null,
+                     *             "is_primary": true,
+                     *             "object": "company_website",
+                     *             "verification": "register"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "country_code": "DE",
+                     *       "cz_register": null,
+                     *       "data_coverage": null,
+                     *       "display_name": "Siemens",
+                     *       "disqualified_officers": null,
+                     *       "dk_register": null,
+                     *       "documents": [
+                     *         {
+                     *           "file_id": "file_48213377",
+                     *           "file_name_de": "Siemens_AG_Aktueller_Abdruck.pdf",
+                     *           "file_name_en": "Siemens_AG_current_register_extract.pdf",
+                     *           "is_outdated": false,
+                     *           "object": "company_document",
+                     *           "published_at": "2026-11-27",
+                     *           "type": "register_extract_current",
+                     *           "type_label_de": "Aktueller Abdruck",
+                     *           "type_label_en": "Current register extract",
+                     *           "updated_at": "2026-12-10T08:15:02Z"
+                     *         }
+                     *       ],
+                     *       "elf_code": null,
+                     *       "es_register": null,
+                     *       "eu_id": "DED2601V.HRB6684",
+                     *       "eu_sme_declaration": null,
+                     *       "financial_summary": {
+                     *         "latest_employee_count": 312000,
+                     *         "latest_employee_count_year": 2024,
+                     *         "latest_equity": {
+                     *           "amount": 54000000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_fiscal_year": 2024,
+                     *         "latest_profit": {
+                     *           "amount": 9040000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_profit_year": 2024,
+                     *         "latest_revenue": {
+                     *           "amount": 75930000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_revenue_year": 2024,
+                     *         "latest_total_assets": {
+                     *           "amount": 145000000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_total_liabilities_and_equity": {
+                     *           "amount": 145000000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "object": "financial_summary",
+                     *         "statement_scope": "group"
+                     *       },
+                     *       "first_register_entry_at": null,
+                     *       "founded_at": "1847-10-12",
+                     *       "founder_profile": null,
+                     *       "founding_document_date": null,
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-10T08:15:02Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "success"
+                     *       },
+                     *       "ie_filing_status": null,
+                     *       "industry_categorization": {
+                     *         "object": "company_industry",
+                     *         "primary_wz_2025_code": "27.11",
+                     *         "wz_2025_codes": [
+                     *           {
+                     *             "code": "27.11",
+                     *             "description": "Herstellung von Elektromotoren, Generatoren und Transformatoren",
+                     *             "object": "wz_2025_score",
+                     *             "other_classifications": [],
+                     *             "register_industry": null,
+                     *             "score": 0.91,
+                     *             "section": "C",
+                     *             "source_classification": null,
+                     *             "source_code": null,
+                     *             "source_title": null
+                     *           }
+                     *         ]
+                     *       },
+                     *       "insolvency": null,
+                     *       "is_branch": false,
+                     *       "latest_register_entry_date": "2026-11-27",
+                     *       "legal_form": "Aktiengesellschaft",
+                     *       "legal_name": "Siemens Aktiengesellschaft",
+                     *       "legal_status": "active",
+                     *       "lei_graph": null,
+                     *       "lv_register": null,
+                     *       "management": [],
+                     *       "object": "company",
+                     *       "payment_practices": null,
+                     *       "pl_register": null,
+                     *       "previous_registration": null,
+                     *       "procurement_notices": [],
+                     *       "register_canton": null,
+                     *       "register_court": "München",
+                     *       "register_number": 6684,
+                     *       "register_type": "HRB",
+                     *       "registered_seat": "München",
+                     *       "share_capital": {
+                     *         "amount": 2400000000,
+                     *         "currency": "EUR",
+                     *         "object": "money"
+                     *       },
+                     *       "uid": null,
+                     *       "uk_filing_status": null,
+                     *       "ust_id_nr": null,
+                     *       "vat_check": null,
+                     *       "vat_verification_source": null,
+                     *       "vat_verified": null,
+                     *       "vat_verified_at": null,
+                     *       "wirtschafts_id_nr": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyDetail"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8665,7 +9463,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -8694,7 +9492,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -8729,7 +9527,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -8757,7 +9555,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -8777,10 +9575,32 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Temporarily unavailable: the service is briefly overloaded and the query ran out of time. Not charged. Retry the same request (same `cursor`) after `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying the same request. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "instance": "/v1/companies/search",
+                     *       "message": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
+                     *       "status": 503,
+                     *       "title": "Service Unavailable.",
+                     *       "type": "https://api.firmendata.com/problems/service-unavailable"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];
@@ -8793,14 +9613,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description firmendata company identifier. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The company's register documents, older versions included. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -8808,10 +9628,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "country_code": "DE",
+                     *       "coverage": {
+                     *         "external_url": null,
+                     *         "object": "documents_coverage",
+                     *         "reason": null,
+                     *         "status": "available"
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "document_date": null,
+                     *           "document_id": null,
+                     *           "fetched_at": "2026-12-10T08:15:02Z",
+                     *           "file_id": "file_48213377",
+                     *           "is_latest": true,
+                     *           "is_outdated": false,
+                     *           "label": null,
+                     *           "object": "company_document_listing",
+                     *           "published_at": "2026-11-27",
+                     *           "stored": true,
+                     *           "type": "register_extract_current",
+                     *           "type_label_de": "Aktueller Abdruck",
+                     *           "type_label_en": "Current register extract"
+                     *         },
+                     *         {
+                     *           "document_date": "2026-02-13",
+                     *           "document_id": "doc_7f3e2a91",
+                     *           "fetched_at": null,
+                     *           "file_id": null,
+                     *           "is_latest": true,
+                     *           "is_outdated": false,
+                     *           "label": "Satzung vom 13.02.2026",
+                     *           "object": "company_document_listing",
+                     *           "published_at": "2026-03-02",
+                     *           "stored": false,
+                     *           "type": "articles_of_association",
+                     *           "type_label_de": "Satzung",
+                     *           "type_label_en": "Articles of association"
+                     *         }
+                     *       ],
+                     *       "eu_id": "DED2601V.HRB6684",
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-10T08:15:02Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "success"
+                     *       },
+                     *       "object": "company_document_list"
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyDocumentList"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8822,7 +9692,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -8851,7 +9721,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -8886,7 +9756,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -8914,7 +9784,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -8934,10 +9804,32 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Temporarily unavailable: the service is briefly overloaded and the query ran out of time. Not charged. Retry the same request (same `cursor`) after `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying the same request. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "instance": "/v1/companies/search",
+                     *       "message": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
+                     *       "status": 503,
+                     *       "title": "Service Unavailable.",
+                     *       "type": "https://api.firmendata.com/problems/service-unavailable"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];
@@ -8959,7 +9851,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description firmendata company identifier (also referred to as `eu_id`). A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
             };
             cookie?: never;
@@ -8974,10 +9866,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "document_id": null,
+                     *       "download_url": "https://s3.example.com/register/DED2601V.HRB6684/48213377.pdf?X-Amz-Expires=86400&X-Amz-Signature=…",
+                     *       "download_url_expires_at": "2026-12-11T08:15:03Z",
+                     *       "file_id": "file_48213377",
+                     *       "file_name_de": "Siemens_AG_Aktueller_Abdruck.pdf",
+                     *       "file_name_en": "Siemens_AG_current_register_extract.pdf",
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-10T08:15:02Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "success"
+                     *       },
+                     *       "is_outdated": false,
+                     *       "label": null,
+                     *       "object": "company_document_download",
+                     *       "published_at": "2026-11-27",
+                     *       "type": "register_extract_current",
+                     *       "type_label_de": "Aktueller Abdruck",
+                     *       "type_label_en": "Current register extract",
+                     *       "updated_at": "2026-12-10T08:15:02Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyDocumentDownload"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8988,7 +9903,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -9017,7 +9932,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -9052,7 +9967,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -9080,7 +9995,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -9100,10 +10015,32 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Temporarily unavailable: the service is briefly overloaded and the query ran out of time. Not charged. Retry the same request (same `cursor`) after `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying the same request. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "instance": "/v1/companies/search",
+                     *       "message": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
+                     *       "status": 503,
+                     *       "title": "Service Unavailable.",
+                     *       "type": "https://api.firmendata.com/problems/service-unavailable"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];
@@ -9132,7 +10069,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description firmendata company identifier (also referred to as `eu_id`). A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
             };
             cookie?: never;
@@ -9147,10 +10084,145 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "coverage": null,
+                     *       "employee_history": {
+                     *         "object": "employee_history",
+                     *         "series": [
+                     *           {
+                     *             "full_time": null,
+                     *             "object": "employee_year",
+                     *             "part_time": null,
+                     *             "total": 312000,
+                     *             "year": 2024
+                     *           }
+                     *         ]
+                     *       },
+                     *       "eu_id": "DED2601V.HRB6684",
+                     *       "financial_publications": [
+                     *         {
+                     *           "attachment": {
+                     *             "content_type": "text/html",
+                     *             "downloadable": true,
+                     *             "fetched_at": null,
+                     *             "file_id": "file_99120455",
+                     *             "file_name": "Siemens_AG_Konzernabschluss_2024.html",
+                     *             "file_size_bytes": null,
+                     *             "file_type": null,
+                     *             "object": "bilanz_attachment",
+                     *             "public_name": null
+                     *           },
+                     *           "fiscal_year": 2024,
+                     *           "id": "pub_2025_0193377",
+                     *           "object": "financial_publication",
+                     *           "published_at": "2025-01-28",
+                     *           "title": "Konzernabschluss zum Geschäftsjahr vom 01.10.2023 bis zum 30.09.2024",
+                     *           "type": "financial_statement_consolidated"
+                     *         }
+                     *       ],
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-10T08:15:02Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "success"
+                     *       },
+                     *       "group_accounts": null,
+                     *       "history": {
+                     *         "assets": [],
+                     *         "by_scope": null,
+                     *         "liabilities_and_equity": [],
+                     *         "metrics": [
+                     *           {
+                     *             "balance_sheet": null,
+                     *             "balance_sheet_total": {
+                     *               "amount": 145000000000,
+                     *               "currency": "EUR",
+                     *               "object": "money"
+                     *             },
+                     *             "ceiling_basis": null,
+                     *             "claims": null,
+                     *             "gross_profit": null,
+                     *             "income_statement": null,
+                     *             "liabilities_and_equity_total": null,
+                     *             "object": "financial_metric",
+                     *             "other_operating_income": null,
+                     *             "profit": {
+                     *               "amount": 9040000000,
+                     *               "currency": "EUR",
+                     *               "object": "money"
+                     *             },
+                     *             "revenue": {
+                     *               "amount": 75930000000,
+                     *               "currency": "EUR",
+                     *               "object": "money"
+                     *             },
+                     *             "revenue_basis": "turnover",
+                     *             "revenue_ceiling": null,
+                     *             "size_basis": null,
+                     *             "size_class": "large",
+                     *             "statement_scope": "group",
+                     *             "year": 2024
+                     *           }
+                     *         ],
+                     *         "object": "financial_history",
+                     *         "profit_and_loss": [
+                     *           {
+                     *             "current_value": 75930000000,
+                     *             "object": "financial_row",
+                     *             "previous_value": 77770000000,
+                     *             "report_type": "GUV",
+                     *             "section": null,
+                     *             "statement_scope": "group",
+                     *             "subsection": null,
+                     *             "subsubsection": null,
+                     *             "subsubsubsection": null,
+                     *             "title": "Umsatzerlöse",
+                     *             "year": 2024
+                     *           }
+                     *         ]
+                     *       },
+                     *       "object": "company_financials",
+                     *       "relationships": null,
+                     *       "summary": {
+                     *         "latest_employee_count": 312000,
+                     *         "latest_employee_count_year": 2024,
+                     *         "latest_equity": {
+                     *           "amount": 54000000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_fiscal_year": 2024,
+                     *         "latest_profit": {
+                     *           "amount": 9040000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_profit_year": 2024,
+                     *         "latest_revenue": {
+                     *           "amount": 75930000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_revenue_year": 2024,
+                     *         "latest_total_assets": {
+                     *           "amount": 145000000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "latest_total_liabilities_and_equity": {
+                     *           "amount": 145000000000,
+                     *           "currency": "EUR",
+                     *           "object": "money"
+                     *         },
+                     *         "object": "financial_summary",
+                     *         "statement_scope": "group"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyFinancials"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9161,7 +10233,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -9190,7 +10262,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -9225,7 +10297,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -9253,7 +10325,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -9273,10 +10345,32 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Temporarily unavailable: the service is briefly overloaded and the query ran out of time. Not charged. Retry the same request (same `cursor`) after `Retry-After` seconds. */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying the same request. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "detail": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "instance": "/v1/companies/search",
+                     *       "message": "The search timed out because the service is busy right now. Retry the same request in 10 seconds.",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
+                     *       "status": 503,
+                     *       "title": "Service Unavailable.",
+                     *       "type": "https://api.firmendata.com/problems/service-unavailable"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];
@@ -9289,7 +10383,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description firmendata company identifier. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
                 /** @description The filing's `attachment.file_id` from `financial_publications[]`. */
                 file_id: string;
@@ -9306,10 +10400,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "attribution": null,
+                     *       "content_type": "text/html",
+                     *       "download_url": "https://s3.example.com/financials/DED2601V.HRB6684/99120455.html?X-Amz-Expires=86400&X-Amz-Signature=…",
+                     *       "download_url_expires_at": "2026-12-11T08:15:03Z",
+                     *       "eu_id": "DED2601V.HRB6684",
+                     *       "file_id": "file_99120455",
+                     *       "file_name": "Siemens_AG_Konzernabschluss_2024.html",
+                     *       "file_size_bytes": 4812330,
+                     *       "fiscal_year": 2024,
+                     *       "object": "financial_document_download",
+                     *       "published_at": "2025-01-28",
+                     *       "title": "Konzernabschluss zum Geschäftsjahr vom 01.10.2023 bis zum 30.09.2024",
+                     *       "type": "financial_statement_consolidated"
+                     *     }
+                     */
                     "application/json": components["schemas"]["FinancialDocumentDownload"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9320,7 +10431,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -9349,7 +10460,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -9384,7 +10495,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -9412,7 +10523,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -9432,7 +10543,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -9451,7 +10562,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description firmendata company identifier (also referred to as `eu_id`). A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
             };
             cookie?: never;
@@ -9466,10 +10577,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "articles_of_association": [],
+                     *       "board_changes": [],
+                     *       "branches": [],
+                     *       "business_addresses": [
+                     *         {
+                     *           "address": {
+                     *             "city": "München",
+                     *             "country_code": "DE",
+                     *             "federal_state": "Bayern",
+                     *             "formatted_display": "Werner-von-Siemens-Straße 1, 80333 München",
+                     *             "house_number": "1",
+                     *             "latitude": 48.1437,
+                     *             "longitude": 11.5741,
+                     *             "object": "address",
+                     *             "postal_code": "80333",
+                     *             "street": "Werner-von-Siemens-Straße"
+                     *           },
+                     *           "entry_date": "2016-02-01",
+                     *           "entry_number": null,
+                     *           "object": "address_entry"
+                     *         }
+                     *       ],
+                     *       "business_purposes": [],
+                     *       "coverage": {
+                     *         "object": "history_coverage",
+                     *         "reason": null,
+                     *         "status": "available"
+                     *       },
+                     *       "current_board": [],
+                     *       "eu_id": "DED2601V.HRB6684",
+                     *       "first_entry": null,
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-10T08:15:02Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "success"
+                     *       },
+                     *       "legal_forms": [],
+                     *       "legal_status": "active",
+                     *       "legal_status_events": [],
+                     *       "limited_partners": [],
+                     *       "names": [
+                     *         {
+                     *           "entry_date": null,
+                     *           "entry_number": 1,
+                     *           "name": "Siemens Aktiengesellschaft",
+                     *           "object": "name_entry"
+                     *         }
+                     *       ],
+                     *       "object": "company_history",
+                     *       "seats": [
+                     *         {
+                     *           "entry_date": null,
+                     *           "entry_number": 1,
+                     *           "object": "seat_entry",
+                     *           "seat": "München"
+                     *         }
+                     *       ],
+                     *       "share_capital": [
+                     *         {
+                     *           "amount": {
+                     *             "amount": 2400000000,
+                     *             "currency": "EUR",
+                     *             "object": "money"
+                     *           },
+                     *           "change": {
+                     *             "amount": -150000000,
+                     *             "currency": "EUR",
+                     *             "object": "money"
+                     *           },
+                     *           "change_type": "decrease",
+                     *           "entry_date": "2023-03-14",
+                     *           "entry_number": null,
+                     *           "object": "capital_entry"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyHistory"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9480,7 +10670,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -9509,7 +10699,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -9544,7 +10734,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -9572,7 +10762,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -9592,7 +10782,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -9611,7 +10801,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description firmendata company identifier (also referred to as `eu_id`). A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
             };
             cookie?: never;
@@ -9626,10 +10816,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "as_of_snapshot": {
+                     *         "object": "shareholders_snapshot",
+                     *         "shareholders": [
+                     *           {
+                     *             "display_name": "Siemens Aktiengesellschaft",
+                     *             "object": "shareholder",
+                     *             "organization": {
+                     *               "country_code": "DE",
+                     *               "display_name": "Siemens",
+                     *               "eu_id": "DED2601V.HRB6684",
+                     *               "legal_name": "Siemens Aktiengesellschaft",
+                     *               "lei_code": null,
+                     *               "object": "organization_ref",
+                     *               "register_court": "München",
+                     *               "register_number": 6684,
+                     *               "register_type": "HRB",
+                     *               "registered_seat": "München"
+                     *             },
+                     *             "party_type": "organization",
+                     *             "person": null,
+                     *             "role": null,
+                     *             "share_percent": 100,
+                     *             "shares_nominal": {
+                     *               "amount": 1000000,
+                     *               "currency": "EUR",
+                     *               "object": "money"
+                     *             },
+                     *             "source": "gesellschafterliste",
+                     *             "total_shares": null
+                     *           }
+                     *         ]
+                     *       },
+                     *       "coverage": {
+                     *         "object": "shareholders_coverage",
+                     *         "reason": null,
+                     *         "status": "available"
+                     *       },
+                     *       "eu_id": "DED2601V.HRB237219",
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-10T08:15:02Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "success"
+                     *       },
+                     *       "object": "shareholders_report"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ShareholdersReport"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9640,7 +10878,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -9669,7 +10907,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -9704,7 +10942,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -9732,7 +10970,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -9752,7 +10990,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -9771,7 +11009,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description firmendata company identifier (also referred to as `eu_id`). A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id: string;
             };
             cookie?: never;
@@ -9786,10 +11024,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "beneficial_owners": [],
+                     *       "coverage": {
+                     *         "object": "ubo_coverage",
+                     *         "reason": "Siemens Aktiengesellschaft holds 100 % and files no shareholder list (listed stock corporation).",
+                     *         "status": "partial"
+                     *       },
+                     *       "eu_id": "DED2601V.HRB237219",
+                     *       "freshness": {
+                     *         "last_checked_at": "2026-12-10T08:15:02Z",
+                     *         "object": "freshness",
+                     *         "realtime_fetching_status": "success"
+                     *       },
+                     *       "graph": {
+                     *         "edges": [
+                     *           {
+                     *             "object": "ubo_edge",
+                     *             "share_band": null,
+                     *             "share_percent": 100,
+                     *             "source_id": "n2",
+                     *             "target_id": "n1"
+                     *           }
+                     *         ],
+                     *         "nodes": [
+                     *           {
+                     *             "eu_id": "DED2601V.HRB237219",
+                     *             "id": "n1",
+                     *             "is_root": true,
+                     *             "is_unresolved": false,
+                     *             "node_type": "company",
+                     *             "object": "ubo_node",
+                     *             "organization": {
+                     *               "country_code": "DE",
+                     *               "display_name": "Siemens Mobility",
+                     *               "eu_id": "DED2601V.HRB237219",
+                     *               "legal_name": "Siemens Mobility GmbH",
+                     *               "lei_code": null,
+                     *               "object": "organization_ref",
+                     *               "register_court": "München",
+                     *               "register_number": 237219,
+                     *               "register_type": "HRB",
+                     *               "registered_seat": "München"
+                     *             },
+                     *             "person": null,
+                     *             "unresolved_reason": null
+                     *           },
+                     *           {
+                     *             "eu_id": "DED2601V.HRB6684",
+                     *             "id": "n2",
+                     *             "is_root": false,
+                     *             "is_unresolved": true,
+                     *             "node_type": "company",
+                     *             "object": "ubo_node",
+                     *             "organization": {
+                     *               "country_code": "DE",
+                     *               "display_name": "Siemens",
+                     *               "eu_id": "DED2601V.HRB6684",
+                     *               "legal_name": "Siemens Aktiengesellschaft",
+                     *               "lei_code": null,
+                     *               "object": "organization_ref",
+                     *               "register_court": "München",
+                     *               "register_number": 6684,
+                     *               "register_type": "HRB",
+                     *               "registered_seat": "München"
+                     *             },
+                     *             "person": null,
+                     *             "unresolved_reason": "cap_table_not_filed"
+                     *           }
+                     *         ],
+                     *         "object": "ubo_graph",
+                     *         "root_id": "n1"
+                     *       },
+                     *       "has_unresolved_branches": true,
+                     *       "object": "ubo_report",
+                     *       "potential_beneficial_owners": [
+                     *         {
+                     *           "chain_positions": 1,
+                     *           "effective_share_percent": 100,
+                     *           "object": "potential_beneficial_owner",
+                     *           "organization": {
+                     *             "country_code": "DE",
+                     *             "display_name": "Siemens",
+                     *             "eu_id": "DED2601V.HRB6684",
+                     *             "legal_name": "Siemens Aktiengesellschaft",
+                     *             "lei_code": null,
+                     *             "object": "organization_ref",
+                     *             "register_court": "München",
+                     *             "register_number": 6684,
+                     *             "register_type": "HRB",
+                     *             "registered_seat": "München"
+                     *           },
+                     *           "unresolved_reason": "cap_table_not_filed"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["UboReport"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9800,7 +11135,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -9829,7 +11164,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -9864,7 +11199,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -9892,7 +11227,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -9912,7 +11247,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -9957,7 +11292,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Insolvency-notice events after the cursor, in discovery order. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -9965,10 +11300,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "company": {
+                     *             "city": "Köln",
+                     *             "company_number": null,
+                     *             "country": "DE",
+                     *             "eu_id": "DEK1101R.HRB98765",
+                     *             "legal_form": "GmbH",
+                     *             "nace_code": null,
+                     *             "name": "Beispiel Bau GmbH",
+                     *             "rechtsform_code": null,
+                     *             "register_court": "Köln",
+                     *             "register_id": "98765",
+                     *             "register_type": "HRB",
+                     *             "state": "Nordrhein-Westfalen"
+                     *           },
+                     *           "discovered_at": "2026-12-09T07:41:03Z",
+                     *           "id": "fe_01JF3R1C7T8W2X5Z",
+                     *           "insolvency": {
+                     *             "category": "Eröffnung",
+                     *             "court": "Amtsgericht Köln",
+                     *             "publication_ref": "73 IN 412/26",
+                     *             "publish_date": "2026-12-08"
+                     *           },
+                     *           "links": {
+                     *             "company": "https://api.firmendata.com/v1/companies/DEK1101R.HRB98765"
+                     *           },
+                     *           "object": "feed_event",
+                     *           "occurred_on": "2026-12-08",
+                     *           "type": "company.insolvency_notice"
+                     *         }
+                     *       ],
+                     *       "has_more": true,
+                     *       "next_cursor": "c_eyJ2IjoxLCJhdCI6IjIwMjYtMTItMDlUMDc6NDE6MDNaIn0.Qm8xVt2c",
+                     *       "pagination": {
+                     *         "has_more": true,
+                     *         "next_cursor": "c_eyJ2IjoxLCJhdCI6IjIwMjYtMTItMDlUMDc6NDE6MDNaIn0.Qm8xVt2c",
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": null,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["FeedResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9979,7 +11360,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10025,7 +11406,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -10045,7 +11426,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -10084,7 +11465,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description New-company events after the cursor, in discovery order. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -10092,10 +11473,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "company": {
+                     *             "city": "Berlin",
+                     *             "company_number": null,
+                     *             "country": "DE",
+                     *             "eu_id": "DEF1103R.HRB271234B",
+                     *             "legal_form": "GmbH",
+                     *             "nace_code": null,
+                     *             "name": "Beispiel Solartechnik GmbH",
+                     *             "rechtsform_code": null,
+                     *             "register_court": "Berlin (Charlottenburg)",
+                     *             "register_id": "271234 B",
+                     *             "register_type": "HRB",
+                     *             "state": "Berlin"
+                     *           },
+                     *           "discovered_at": "2026-12-09T05:12:40Z",
+                     *           "id": "fe_01JF3Q8V2N4K7M9P",
+                     *           "insolvency": null,
+                     *           "links": {
+                     *             "company": "https://api.firmendata.com/v1/companies/DEF1103R.HRB271234B"
+                     *           },
+                     *           "object": "feed_event",
+                     *           "occurred_on": "2026-12-08",
+                     *           "type": "company.founded"
+                     *         }
+                     *       ],
+                     *       "has_more": false,
+                     *       "next_cursor": "c_eyJ2IjoxLCJhdCI6IjIwMjYtMTItMDlUMDU6MTI6NDBaIn0.p4Lr0sYw",
+                     *       "pagination": {
+                     *         "has_more": false,
+                     *         "next_cursor": null,
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": null,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["FeedResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10106,7 +11528,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10152,7 +11574,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -10172,7 +11594,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -10200,10 +11622,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "alerts_enabled": true,
+                     *           "company_count": 18,
+                     *           "created_at": "2026-10-02T14:20:00Z",
+                     *           "is_shared": false,
+                     *           "list_id": 42,
+                     *           "name": "Key accounts",
+                     *           "object": "company_list",
+                     *           "updated_at": "2026-12-04T10:05:31Z"
+                     *         }
+                     *       ],
+                     *       "filters_echo": {},
+                     *       "object": "list",
+                     *       "pagination": {
+                     *         "has_more": false,
+                     *         "next_cursor": null,
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": null,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyListsResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10214,7 +11662,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10240,7 +11688,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -10268,7 +11716,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -10288,7 +11736,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -10328,10 +11776,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "address": {
+                     *             "city": "München",
+                     *             "country_code": "DE",
+                     *             "federal_state": "Bayern",
+                     *             "formatted_display": "Werner-von-Siemens-Straße 1, 80333 München",
+                     *             "house_number": "1",
+                     *             "latitude": 48.1437,
+                     *             "longitude": 11.5741,
+                     *             "object": "address",
+                     *             "postal_code": "80333",
+                     *             "street": "Werner-von-Siemens-Straße"
+                     *           },
+                     *           "company_number": null,
+                     *           "country_code": "DE",
+                     *           "cpv_award_codes": [],
+                     *           "display_name": "Siemens",
+                     *           "employee_count": 312000,
+                     *           "employee_count_year": 2024,
+                     *           "eu_id": "DED2601V.HRB6684",
+                     *           "financial_year": 2024,
+                     *           "founded_at": "1847-10-12",
+                     *           "is_branch": false,
+                     *           "legal_name": "Siemens Aktiengesellschaft",
+                     *           "legal_status": "active",
+                     *           "object": "search_hit",
+                     *           "profit": 9040000000,
+                     *           "profit_year": 2024,
+                     *           "register_canton": null,
+                     *           "register_court": "München",
+                     *           "register_number": 6684,
+                     *           "register_type": "HRB",
+                     *           "registered_seat": "München",
+                     *           "revenue": 75930000000,
+                     *           "revenue_year": 2024,
+                     *           "total_assets": 145000000000,
+                     *           "total_assets_year": 2024,
+                     *           "uid": null,
+                     *           "website": "https://www.siemens.com"
+                     *         }
+                     *       ],
+                     *       "filters_echo": {},
+                     *       "list_id": 42,
+                     *       "name": "Key accounts",
+                     *       "object": "list",
+                     *       "pagination": {
+                     *         "has_more": true,
+                     *         "next_cursor": "c_b2ZmOjEw.Xk3vR9aQp2c",
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": 18,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyListDetailResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10342,7 +11848,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10362,7 +11868,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -10388,7 +11894,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -10416,7 +11922,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -10436,7 +11942,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -10450,7 +11956,7 @@ export interface operations {
     listSubscriptions: {
         parameters: {
             query?: {
-                /** @description Filter to subscriptions for one company. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description Filter to subscriptions for one company. The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
                 eu_id?: string | null;
                 /** @description Filter by subscription type. */
                 subscription_type?: components["schemas"]["SubscriptionType"] | null;
@@ -10469,7 +11975,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description One page of your subscriptions, newest first. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -10477,10 +11983,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "cadence": "daily",
+                     *           "cadence_seconds": 86400,
+                     *           "created_at": "2026-12-01T09:30:00Z",
+                     *           "eu_id": "DED2601V.HRB6684",
+                     *           "id": "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c",
+                     *           "language": "en",
+                     *           "last_attempted_at": "2026-12-10T06:00:04Z",
+                     *           "last_event": {
+                     *             "change_detected": true,
+                     *             "delivery_attempted": true,
+                     *             "delivery_attempts": 1,
+                     *             "delivery_duration_ms": 184,
+                     *             "delivery_error": null,
+                     *             "delivery_http_status": 200,
+                     *             "event_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *             "finished_at": "2026-12-10T06:00:12Z",
+                     *             "object": "subscription_event_status",
+                     *             "outcome": "change_delivered",
+                     *             "publish_date_previous": "2024-02-21",
+                     *             "publish_date_seen": "2026-03-02",
+                     *             "scrape_error_message": null,
+                     *             "started_at": "2026-12-10T06:00:04Z"
+                     *           },
+                     *           "latest_succeeded_publish_date": "2026-03-02",
+                     *           "mode": "recurring",
+                     *           "notification_type": "webhook",
+                     *           "object": "subscription",
+                     *           "recipient_email": null,
+                     *           "subscription_end_date": null,
+                     *           "subscription_type": "doc_articles_of_association",
+                     *           "updated_at": "2026-12-10T06:00:12Z",
+                     *           "webhook_url": "https://hooks.example.com/firmendata"
+                     *         }
+                     *       ],
+                     *       "object": "list",
+                     *       "pagination": {
+                     *         "has_more": false,
+                     *         "next_cursor": null,
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": null,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SubscriptionList"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10491,7 +12046,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10526,7 +12081,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -10554,7 +12109,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -10574,7 +12129,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -10598,7 +12153,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description The new subscription, with its one-time `webhook_secret` for webhook subscriptions. */
             201: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -10606,10 +12161,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "cadence": "daily",
+                     *       "cadence_seconds": 86400,
+                     *       "created_at": "2026-12-01T09:30:00Z",
+                     *       "eu_id": "DED2601V.HRB6684",
+                     *       "id": "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c",
+                     *       "language": "en",
+                     *       "last_attempted_at": null,
+                     *       "last_event": null,
+                     *       "latest_succeeded_publish_date": null,
+                     *       "mode": "recurring",
+                     *       "notification_type": "webhook",
+                     *       "object": "subscription_created",
+                     *       "recipient_email": null,
+                     *       "subscription_end_date": null,
+                     *       "subscription_type": "doc_articles_of_association",
+                     *       "updated_at": "2026-12-01T09:30:00Z",
+                     *       "webhook_secret": "whsec_4f9a1c2e8b7d6a5f3e0c9b8a7d6e5f4a",
+                     *       "webhook_url": "https://hooks.example.com/firmendata"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SubscriptionCreated"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10620,7 +12197,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10649,7 +12226,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -10684,7 +12261,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -10712,7 +12289,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -10732,7 +12309,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -10748,13 +12325,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Event id: `event_id` from *List events*, equal to the webhook's `event_id` and `X-Firmendata-Delivery-Id` header. */
                 event_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The event, with the body and signature that were sent. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -10762,10 +12340,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "change_detected": true,
+                     *       "delivery_attempted": true,
+                     *       "delivery_attempts": 1,
+                     *       "delivery_duration_ms": 184,
+                     *       "delivery_error": null,
+                     *       "delivery_http_status": 200,
+                     *       "delivery_response_excerpt": "OK",
+                     *       "event_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *       "finished_at": "2026-12-10T06:00:12Z",
+                     *       "notification_type": "webhook",
+                     *       "object": "subscription_event",
+                     *       "outcome": "change_delivered",
+                     *       "publish_date_previous": "2024-02-21",
+                     *       "publish_date_seen": "2026-03-02",
+                     *       "request_body": {
+                     *         "data": {
+                     *           "expires_at": "2026-12-17T06:00:11.402117+00:00",
+                     *           "fetched_at": "2026-12-10T06:00:09.871503+00:00",
+                     *           "file_id": "file_51120987",
+                     *           "file_type": "articles_of_association",
+                     *           "url": "https://s3.example.com/register/DED2601V.HRB6684/51120987.pdf?X-Amz-Expires=604800&X-Amz-Signature=…"
+                     *         },
+                     *         "delivered_at": "2026-12-10T06:00:11.482913+00:00",
+                     *         "eu_id": "DED2601V.HRB6684",
+                     *         "event_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *         "event_type": "doc_articles_of_association.updated",
+                     *         "is_initial": false,
+                     *         "links": {
+                     *           "articles_of_association_download": "https://api.firmendata.com/v1/companies/DED2601V.HRB6684/documents/download?file_type=articles_of_association"
+                     *         },
+                     *         "publish_date": "2026-03-02",
+                     *         "subscription_id": "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c",
+                     *         "summary": {
+                     *           "de": "Ein aktualisierter Gesellschaftsvertrag / eine aktualisierte Satzung / ein aktualisiertes Statut wurde erfasst.",
+                     *           "en": "An updated articles of association has been recorded."
+                     *         }
+                     *       },
+                     *       "request_signature": "sha256=5d0f8a3c41b27e9d6a1f0c3b8e7d2a4f9c6b1e0d3a7f5c2b8e4d1a9f6c3b0e7d",
+                     *       "request_timestamp": "1796882411",
+                     *       "request_url": "https://hooks.example.com/firmendata",
+                     *       "scrape_error_message": null,
+                     *       "started_at": "2026-12-10T06:00:04Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SubscriptionEvent"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10776,7 +12400,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10796,7 +12420,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -10822,7 +12446,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -10850,7 +12474,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -10870,7 +12494,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -10886,13 +12510,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Event id: `event_id` from *List events*, equal to the webhook's `event_id` and `X-Firmendata-Delivery-Id` header. */
                 event_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The outcome of the new delivery and the event it created. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -10900,10 +12525,63 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "duration_ms": 171,
+                     *       "error": null,
+                     *       "event": {
+                     *         "change_detected": true,
+                     *         "delivery_attempted": true,
+                     *         "delivery_attempts": 1,
+                     *         "delivery_duration_ms": 171,
+                     *         "delivery_error": null,
+                     *         "delivery_http_status": 200,
+                     *         "delivery_response_excerpt": "OK",
+                     *         "event_id": "0c4d2e6f-8a1b-4c3d-9e5f-7a6b8c9d0e1f",
+                     *         "finished_at": "2026-12-10T09:02:30Z",
+                     *         "notification_type": "webhook",
+                     *         "object": "subscription_event",
+                     *         "outcome": "change_delivered",
+                     *         "publish_date_previous": "2024-02-21",
+                     *         "publish_date_seen": "2026-03-02",
+                     *         "request_body": {
+                     *           "data": {
+                     *             "expires_at": "2026-12-17T06:00:11.402117+00:00",
+                     *             "fetched_at": "2026-12-10T06:00:09.871503+00:00",
+                     *             "file_id": "file_51120987",
+                     *             "file_type": "articles_of_association",
+                     *             "url": "https://s3.example.com/register/DED2601V.HRB6684/51120987.pdf?X-Amz-Expires=604800&X-Amz-Signature=…"
+                     *           },
+                     *           "delivered_at": "2026-12-10T09:02:30.114208+00:00",
+                     *           "eu_id": "DED2601V.HRB6684",
+                     *           "event_id": "0c4d2e6f-8a1b-4c3d-9e5f-7a6b8c9d0e1f",
+                     *           "event_type": "doc_articles_of_association.updated",
+                     *           "is_initial": false,
+                     *           "links": {
+                     *             "articles_of_association_download": "https://api.firmendata.com/v1/companies/DED2601V.HRB6684/documents/download?file_type=articles_of_association"
+                     *           },
+                     *           "publish_date": "2026-03-02",
+                     *           "subscription_id": "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c",
+                     *           "summary": {
+                     *             "de": "Ein aktualisierter Gesellschaftsvertrag / eine aktualisierte Satzung / ein aktualisiertes Statut wurde erfasst.",
+                     *             "en": "An updated articles of association has been recorded."
+                     *           }
+                     *         },
+                     *         "request_signature": "sha256=5d0f8a3c41b27e9d6a1f0c3b8e7d2a4f9c6b1e0d3a7f5c2b8e4d1a9f6c3b0e7d",
+                     *         "request_timestamp": "1796882411",
+                     *         "request_url": "https://hooks.example.com/firmendata",
+                     *         "scrape_error_message": null,
+                     *         "started_at": "2026-12-10T09:02:30Z"
+                     *       },
+                     *       "http_status": 200,
+                     *       "object": "subscription_event_resend",
+                     *       "succeeded": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["SubscriptionEventResendResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10914,7 +12592,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -10934,7 +12612,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -10960,7 +12638,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -10988,7 +12666,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -11008,7 +12686,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -11032,7 +12710,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description What was sent and how your endpoint or mail server answered. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -11040,10 +12718,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "attempts": [
+                     *         {
+                     *           "attempt": 1,
+                     *           "duration_ms": 163,
+                     *           "error": null,
+                     *           "http_status": 200,
+                     *           "object": "webhook_test_attempt",
+                     *           "response_excerpt": "OK",
+                     *           "sent_signature_header": "sha256=8c1f4e7a2b9d0c3e6f5a8b1d4e7c0a3f6b9e2d5c8a1f4b7e0d3c6a9f2e5b8d1c",
+                     *           "sent_timestamp_header": "1796893200",
+                     *           "succeeded": true
+                     *         }
+                     *       ],
+                     *       "delivery_scenario": "success",
+                     *       "duration_ms": 163,
+                     *       "notification_type": "webhook",
+                     *       "object": "subscription_test_result",
+                     *       "receiver_error": null,
+                     *       "receiver_http_status": 200,
+                     *       "receiver_response_excerpt": "OK",
+                     *       "receiver_succeeded": true,
+                     *       "recipient_email": null,
+                     *       "sent_body": {
+                     *         "_meta": {
+                     *           "test": true
+                     *         },
+                     *         "data": {
+                     *           "eu_id": "DED2601V.HRB6684"
+                     *         },
+                     *         "delivered_at": "2026-12-10T09:00:00.512731+00:00",
+                     *         "eu_id": "DED2601V.HRB6684",
+                     *         "event_id": "5b1e9c3a-2d4f-4e6a-8b7c-9d0e1f2a3b4c",
+                     *         "event_type": "details.updated",
+                     *         "is_initial": false,
+                     *         "links": {
+                     *           "company_detail": "https://api.firmendata.com/v1/companies/DED2601V.HRB6684"
+                     *         },
+                     *         "publish_date": "2026-12-10",
+                     *         "subscription_id": "e7d6c5b4-a3f2-4e1d-9c0b-8a7f6e5d4c3b",
+                     *         "summary": {
+                     *           "de": "Ein neuer Registereintrag wurde erfasst.",
+                     *           "en": "A new register entry has been recorded."
+                     *         }
+                     *       },
+                     *       "sent_body_html": null,
+                     *       "sent_event_id": "5b1e9c3a-2d4f-4e6a-8b7c-9d0e1f2a3b4c",
+                     *       "sent_event_type": "details.updated",
+                     *       "sent_signature_header": "sha256=8c1f4e7a2b9d0c3e6f5a8b1d4e7c0a3f6b9e2d5c8a1f4b7e0d3c6a9f2e5b8d1c",
+                     *       "sent_subject": null,
+                     *       "sent_timestamp_header": "1796893200",
+                     *       "webhook_secret": "firmendata_test_secret_do_not_use_in_production",
+                     *       "webhook_url": "https://hooks.example.com/firmendata"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SubscriptionTestResponse"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11054,7 +12788,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -11074,12 +12808,21 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
                      *     }
                      */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request conflicts with the current resource state (e.g. duplicate subscription or ambiguous company id). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -11100,7 +12843,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -11128,7 +12871,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -11148,7 +12891,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -11164,13 +12907,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Subscription id (`id` from *Create subscription* or *List subscriptions*). */
                 subscription_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The subscription and its latest event. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -11178,10 +12922,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "cadence": "daily",
+                     *       "cadence_seconds": 86400,
+                     *       "created_at": "2026-12-01T09:30:00Z",
+                     *       "eu_id": "DED2601V.HRB6684",
+                     *       "id": "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c",
+                     *       "language": "en",
+                     *       "last_attempted_at": "2026-12-10T06:00:04Z",
+                     *       "last_event": {
+                     *         "change_detected": true,
+                     *         "delivery_attempted": true,
+                     *         "delivery_attempts": 1,
+                     *         "delivery_duration_ms": 184,
+                     *         "delivery_error": null,
+                     *         "delivery_http_status": 200,
+                     *         "event_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *         "finished_at": "2026-12-10T06:00:12Z",
+                     *         "object": "subscription_event_status",
+                     *         "outcome": "change_delivered",
+                     *         "publish_date_previous": "2024-02-21",
+                     *         "publish_date_seen": "2026-03-02",
+                     *         "scrape_error_message": null,
+                     *         "started_at": "2026-12-10T06:00:04Z"
+                     *       },
+                     *       "latest_succeeded_publish_date": "2026-03-02",
+                     *       "mode": "recurring",
+                     *       "notification_type": "webhook",
+                     *       "object": "subscription",
+                     *       "recipient_email": null,
+                     *       "subscription_end_date": null,
+                     *       "subscription_type": "doc_articles_of_association",
+                     *       "updated_at": "2026-12-10T06:00:12Z",
+                     *       "webhook_url": "https://hooks.example.com/firmendata"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Subscription"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11192,7 +12972,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -11212,7 +12992,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -11238,7 +13018,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -11266,7 +13046,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -11286,7 +13066,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -11302,13 +13082,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Subscription id (`id` from *Create subscription* or *List subscriptions*). */
                 subscription_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Deleted; no body. */
             204: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -11317,7 +13098,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11328,7 +13109,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -11348,7 +13129,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -11374,7 +13155,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -11402,7 +13183,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -11422,7 +13203,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -11445,13 +13226,14 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description Subscription id (`id` from *Create subscription* or *List subscriptions*). */
                 subscription_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description One page of the subscription's events, newest first. */
             200: {
                 headers: {
                     /** @description Credits this call deducted from your balance. `0` for free endpoints and for responses that carry no data. */
@@ -11459,10 +13241,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "change_detected": true,
+                     *           "delivery_attempted": true,
+                     *           "delivery_attempts": 1,
+                     *           "delivery_duration_ms": 184,
+                     *           "delivery_error": null,
+                     *           "delivery_http_status": 200,
+                     *           "delivery_response_excerpt": "OK",
+                     *           "event_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *           "finished_at": "2026-12-10T06:00:12Z",
+                     *           "notification_type": "webhook",
+                     *           "object": "subscription_event",
+                     *           "outcome": "change_delivered",
+                     *           "publish_date_previous": "2024-02-21",
+                     *           "publish_date_seen": "2026-03-02",
+                     *           "request_body": {
+                     *             "data": {
+                     *               "expires_at": "2026-12-17T06:00:11.402117+00:00",
+                     *               "fetched_at": "2026-12-10T06:00:09.871503+00:00",
+                     *               "file_id": "file_51120987",
+                     *               "file_type": "articles_of_association",
+                     *               "url": "https://s3.example.com/register/DED2601V.HRB6684/51120987.pdf?X-Amz-Expires=604800&X-Amz-Signature=…"
+                     *             },
+                     *             "delivered_at": "2026-12-10T06:00:11.482913+00:00",
+                     *             "eu_id": "DED2601V.HRB6684",
+                     *             "event_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *             "event_type": "doc_articles_of_association.updated",
+                     *             "is_initial": false,
+                     *             "links": {
+                     *               "articles_of_association_download": "https://api.firmendata.com/v1/companies/DED2601V.HRB6684/documents/download?file_type=articles_of_association"
+                     *             },
+                     *             "publish_date": "2026-03-02",
+                     *             "subscription_id": "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c",
+                     *             "summary": {
+                     *               "de": "Ein aktualisierter Gesellschaftsvertrag / eine aktualisierte Satzung / ein aktualisiertes Statut wurde erfasst.",
+                     *               "en": "An updated articles of association has been recorded."
+                     *             }
+                     *           },
+                     *           "request_signature": "sha256=5d0f8a3c41b27e9d6a1f0c3b8e7d2a4f9c6b1e0d3a7f5c2b8e4d1a9f6c3b0e7d",
+                     *           "request_timestamp": "1796882411",
+                     *           "request_url": "https://hooks.example.com/firmendata",
+                     *           "scrape_error_message": null,
+                     *           "started_at": "2026-12-10T06:00:04Z"
+                     *         }
+                     *       ],
+                     *       "object": "list",
+                     *       "pagination": {
+                     *         "has_more": true,
+                     *         "next_cursor": "c_b2ZmOjEw.Xk3vR9aQp2c",
+                     *         "object": "pagination",
+                     *         "previous_cursor": null,
+                     *         "total_approx": null,
+                     *         "total_is_capped": false
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SubscriptionEventList"];
                 };
             };
-            /** @description Missing, invalid, revoked, or expired bearer token. */
+            /** @description Missing, invalid, revoked, or expired API key (problem type `unauthenticated`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11473,7 +13314,7 @@ export interface operations {
                      *       "detail": "A valid `Authorization: Bearer <token>` header is required.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "A valid `Authorization: Bearer <token>` header is required.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 401,
                      *       "title": "Authentication required.",
                      *       "type": "https://api.firmendata.com/problems/unauthenticated"
@@ -11493,7 +13334,7 @@ export interface operations {
                      *       "detail": "No company with id DEF1103R.HRB999999B.",
                      *       "instance": "/v1/companies/DEF1103R.HRB999999B",
                      *       "message": "No company with id DEF1103R.HRB999999B.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 404,
                      *       "title": "Resource not found.",
                      *       "type": "https://api.firmendata.com/problems/not-found"
@@ -11519,7 +13360,7 @@ export interface operations {
                      *       ],
                      *       "instance": "/v1/companies/search",
                      *       "message": "limit: Input should be less than or equal to 50",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 422,
                      *       "title": "Request validation failed.",
                      *       "type": "https://api.firmendata.com/problems/validation-error"
@@ -11547,7 +13388,7 @@ export interface operations {
                      *       "detail": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
                      *       "instance": "/v1/companies/autocomplete",
                      *       "message": "Rate limit exceeded: more than 5 requests per 1 second. Retry in 1s.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 429,
                      *       "title": "Too many requests.",
                      *       "type": "https://api.firmendata.com/problems/rate-limit-exceeded"
@@ -11567,7 +13408,7 @@ export interface operations {
                      *       "detail": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
                      *       "instance": "/v1/companies/DEF1103R.HRB279792B",
                      *       "message": "An unexpected error occurred. Please retry later or contact support with the `request_id`.",
-                     *       "request_id": "req_01HXYZABC123DEF456GHI789J",
+                     *       "request_id": "3f9c2a7be41d4c0f9a6e15b2d8c7f041",
                      *       "status": 500,
                      *       "title": "Internal server error.",
                      *       "type": "https://api.firmendata.com/problems/server-error"
@@ -11575,6 +13416,56 @@ export interface operations {
                      */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    subscriptionEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description `sha256=<hex>` HMAC-SHA256 of `{timestamp}.{raw body}`.
+                 * @example sha256=5d0f8a3c41b27e9d6a1f0c3b8e7d2a4f9c6b1e0d3a7f5c2b8e4d1a9f6c3b0e7d
+                 */
+                "X-Firmendata-Signature": string;
+                /**
+                 * @description Unix seconds the request was signed at.
+                 * @example 1796882411
+                 */
+                "X-Firmendata-Timestamp": string;
+                /**
+                 * @description Equals `event_id`; repeated on retries.
+                 * @example 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+                 */
+                "X-Firmendata-Delivery-Id": string;
+                /**
+                 * @description Equals `event_type`.
+                 * @example details.updated
+                 */
+                "X-Firmendata-Event-Type": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookBody"];
+            };
+        };
+        responses: {
+            /** @description Delivery accepted. Any 2xx status counts; the body is ignored. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Retried (up to 3 attempts in total). */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
