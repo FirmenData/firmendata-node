@@ -1,7 +1,7 @@
 {
   "name": "firmendata",
-  "version": "1.11.0",
-  "description": "Official TypeScript/JavaScript client for the firmendata API: company data from Germany, Austria, Switzerland, the UK, Ireland, Spain, Poland, Czechia, Belgium, Latvia, Denmark, Norway, Estonia, France and Lithuania",
+  "version": "1.12.0",
+  "description": "Official TypeScript/JavaScript client for the firmendata API: company data from Germany, Austria, Switzerland, the UK, Ireland, Spain, Poland, Czechia, Belgium, Latvia, Denmark, Norway, Estonia, France, Lithuania and Finland",
   "license": "MIT",
   "author": "FirmenData <info@firmendata.com>",
   "homepage": "https://firmendata.com",
@@ -29,6 +29,7 @@
     "estonia",
     "france",
     "lithuania",
+    "finland",
     "company-data",
     "handelsregister",
     "unternehmensregister",
