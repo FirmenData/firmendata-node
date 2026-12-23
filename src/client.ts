@@ -452,7 +452,7 @@ export class FirmenData {
   }
 
   /**
-   * Advanced search over the supported company registers (DE, AT, CH, GB, IE, ES, PL, CZ, BE, LV, DK, NO, EE, FR, LT).
+   * Advanced search over the supported company registers (DE, AT, CH, GB, IE, ES, PL, CZ, BE, LV, DK, NO, EE, FR, LT, FI).
    *
    * Filters combine with AND; array filters combine with OR internally.
    * Paginate by passing `pagination.next_cursor` back as `cursor`, unchanged —
