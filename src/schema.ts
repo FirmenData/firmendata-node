@@ -680,8 +680,7 @@ export interface paths {
          *     - `fetch_realtime=true` refreshes the root company from Companies House and
          *       is billed at the realtime price; `freshness.last_checked_at` is that refresh
          *       when the chain holds no other company, otherwise the newest PSC snapshot.
-         *     - Persons carry `birth_year` and `birth_month` as published by Companies House;
-         *       `date_of_birth` is null because no full date is published. No address is published.
+         *     - Persons carry `birth_year` and `age`; `date_of_birth` and `birth_month` are always null. No address is published.
          *     - `partial` names what the chain could not show: organisations we cannot
          *       follow (foreign, or a UK registration we do not hold), protected entries
          *       whose details Companies House withholds, and "a registrable person exists
@@ -1028,9 +1027,9 @@ export interface paths {
         put?: never;
         /**
          * Resend event
-         * @description Re-sends a previously delivered webhook event to the subscription's current `webhook_url`. The body is cloned from the stored event verbatim; only `event_id` and `delivered_at` are refreshed so the receiver sees a distinct delivery it can dedupe on. Creates a new event — the original is left untouched.
+         * @description Re-sends a previously delivered webhook event to the subscription's current `webhook_url`. The body is cloned from the stored event; only `event_id` and `delivered_at` are refreshed (and exact birth dates removed from older bodies) so the receiver sees a distinct delivery it can dedupe on. Creates a new event — the original is left untouched.
          *
-         *     Only valid for webhook subscriptions whose original event has a stored `request_body`. Email events, async (poll-only) events, older events without recorded request bodies, and events whose body is withheld (a data-removal rule now applies to the company, or the body passed the 90-day retention) return 422 — there's nothing to re-POST. At most 20 resends per account and UTC day (`429` after that).
+         *     Only valid for webhook subscriptions whose original event has a stored `request_body`. Email events, async (poll-only) events, older events without recorded request bodies, and events whose body is withheld (a data-removal rule now applies to the company, the body names a person under 18, or it passed the 90-day retention) return 422 — there's nothing to re-POST. At most 20 resends per account and UTC day (`429` after that).
          *
          *     ## Pricing
          *
@@ -2925,7 +2924,7 @@ export interface components {
             file_id: string | null;
             /**
              * Is Latest
-             * @description `true` for the first, newest listed version of its type. Always `true` for register extracts.
+             * @description `true` for the first, newest listed version of its type. Always `true` for register extracts. This follows the register document list; the current shareholder list served without a `document_id` can be a newer document that the register does not date.
              */
             is_latest: boolean;
             /**
@@ -6794,17 +6793,18 @@ export interface components {
         Person: {
             /**
              * Age
-             * @description Approximate current age in years, derived from the available birth date or year.
+             * @description Age in years: the current calendar year minus the year of birth, so it can be one more than the exact age. Null when the year of birth is unknown, and always null for French persons.
              */
             age: number | null;
             /**
              * Birth Month
-             * @description Month of birth (1–12), when reported.
+             * @deprecated
+             * @description Deprecated, always `null`: exact birth dates are not provided. Use `birth_year` and `age`.
              */
             birth_month: number | null;
             /**
              * Birth Year
-             * @description Year of birth, when reported.
+             * @description Year of birth, when known.
              */
             birth_year: number | null;
             /**
@@ -6814,7 +6814,8 @@ export interface components {
             city: string | null;
             /**
              * Date Of Birth
-             * @description Full date of birth, when reported by the register. Null when only the year or month and year are known; see `birth_year` and `birth_month`.
+             * @deprecated
+             * @description Deprecated, always `null`: exact birth dates are not provided. Use `birth_year` and `age`.
              */
             date_of_birth: string | null;
             /**
@@ -7705,6 +7706,11 @@ export interface components {
              */
             display_name: string;
             /**
+             * Hidden Reason
+             * @description Set when the shareholder is known but not shown. `minor`: a natural person under 18; `person` is null and `display_name` a neutral label, the shares stay so that the percentages add up. Null for every other row.
+             */
+            hidden_reason: "minor" | null;
+            /**
              * Object
              * @description Discriminator. Always `shareholder`.
              * @default shareholder
@@ -7945,7 +7951,7 @@ export interface components {
             cadence: components["schemas"]["NotificationCadence"];
             /**
              * Eu Id
-             * @description The company to subscribe to. The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids.
+             * @description The company to subscribe to. The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id.
              * @example DEF1103R.HRB279792B
              */
             eu_id: string;
@@ -8181,14 +8187,14 @@ export interface components {
             publish_date_seen: string | null;
             /**
              * Request Body
-             * @description The exact JSON body firmendata POSTed to your endpoint. `null` for email events, older events without a recorded request body, events older than 90 days (bodies are kept 90 days), and while a data-removal (GDPR) rule applies to the company. Re-verify the signature with: `hmac_sha256(secret, f'{request_timestamp}.{json.dumps(request_body, separators=(",",":"))}')`.
+             * @description The exact JSON body firmendata POSTed to your endpoint. `null` for email events, older events without a recorded request body, events older than 90 days (bodies are kept 90 days), and while a data-removal (GDPR) rule applies to the company or the body names a person under 18. Bodies sent before exact birth dates were removed from the API are shown without them, and then `request_signature` is `null`. Re-verify the signature with: `hmac_sha256(secret, f'{request_timestamp}.{json.dumps(request_body, separators=(",",":"))}')`.
              */
             request_body: {
                 [key: string]: unknown;
             } | null;
             /**
              * Request Signature
-             * @description The `X-Firmendata-Signature` header firmendata sent. Format: `sha256=<hex>`.
+             * @description The `X-Firmendata-Signature` header firmendata sent. Format: `sha256=<hex>`. `null` when `request_body` is not exactly what was sent.
              */
             request_signature: string | null;
             /**
@@ -9879,7 +9885,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
             };
             cookie?: never;
@@ -10220,7 +10226,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
             };
             cookie?: never;
@@ -10458,7 +10464,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
             };
             cookie?: never;
@@ -10676,7 +10682,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
             };
             cookie?: never;
@@ -10990,7 +10996,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
                 /** @description The filing's `attachment.file_id` from `financial_publications[]`. */
                 file_id: string;
@@ -11169,7 +11175,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
             };
             cookie?: never;
@@ -11408,7 +11414,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
             };
             cookie?: never;
@@ -11430,6 +11436,7 @@ export interface operations {
                      *         "shareholders": [
                      *           {
                      *             "display_name": "Siemens Aktiengesellschaft",
+                     *             "hidden_reason": null,
                      *             "object": "shareholder",
                      *             "organization": {
                      *               "country_code": "DE",
@@ -11616,7 +11623,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id: string;
             };
             cookie?: never;
@@ -12563,7 +12570,7 @@ export interface operations {
     listSubscriptions: {
         parameters: {
             query?: {
-                /** @description Filter to subscriptions for one company. The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. */
+                /** @description Filter to subscriptions for one company. The company id (`eu_id`), for example `DED2601V.HRB6684`. Get it from autocomplete or search; **Company IDs** in the overview lists the format per country. A German id without its register-number suffix or branch-court part (e.g. `DEG1207.HRB14323` for `DEG1207.HRB14323FF`) is accepted when it identifies exactly one company; otherwise the response is `409` with the candidate ids. The id of a duplicate record that was merged resolves to the company's current id. */
                 eu_id?: string | null;
                 /** @description Filter by subscription type. */
                 subscription_type?: components["schemas"]["SubscriptionType"] | null;
